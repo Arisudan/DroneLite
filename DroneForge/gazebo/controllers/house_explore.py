@@ -115,7 +115,7 @@ class Explorer(Node):
                 self.stage = "wait"; self.say("GCS EXPLORE is off: paused (the FC holds); press EXPLORE to continue"); return
             x, y, yaw, vf, vl, wr, wp = self.fc
             c = self.roam.step(now, self.sim_t, self.dt, Pose(x, y, yaw, vf, vl, self.tilt, now - self.fc_t, wr, wp))
-            self.to_gcs({"roll": c.roll, "pitch": c.pitch, "yaw": -c.yaw})
+            self.to_gcs({"vf": c.vf, "vr": c.vr, "yaw": -c.yaw} if c.velocity else {"roll": c.roll, "pitch": c.pitch, "yaw": -c.yaw})
             if now - self.last_say > 2.0 and c.text: self.last_say = now; self.say("  " + c.text + f" | true ({self.wx:.1f},{self.wy:.1f})")
             if c.done:                                                                          # 2026-11-21: never exit in GCS mode: park (the FC holds), tell the GCS why, wait for EXPLORE again
                 self.why = c.reason; self.finish(); self.to_gcs({"done": True, "reason": c.reason}); self.stage = "parked"; self.gcs_on = False
@@ -185,11 +185,13 @@ def main():
     p.add_argument("--stop-m", dest="stop_m", type=float, default=0.6); p.add_argument("--slow-m", dest="slow_m", type=float, default=1.3); p.add_argument("--back-m", dest="back_m", type=float, default=0.35)
     p.add_argument("--inflate", type=float, default=0.25); p.add_argument("--replan-s", dest="replan_s", type=float, default=0.8); p.add_argument("--goal-timeout", dest="goal_timeout", type=float, default=60)
     p.add_argument("--max-time", dest="max_time", type=float, default=720); p.add_argument("--show", action="store_true")
-    p.add_argument("--control", choices=("lqr", "stick"), default="lqr", help="lqr = Nimbus-style tilt control on the PC (FC keeps attitude + height only)"); p.add_argument("--max-tilt", dest="max_tilt", type=float, default=15.0)
+    p.add_argument("--control", choices=("lqr", "stick", "velocity"), default=None, help="lqr = Nimbus-style tilt control on the PC (FC keeps attitude + height only); velocity = the wanted speed goes to the FC (v4.9 velocity mode; the default with --via-gcs)"); p.add_argument("--max-tilt", dest="max_tilt", type=float, default=15.0)
     p.add_argument("--link", choices=("ideal", "real"), default="ideal"); p.add_argument("--seed", type=int, default=1); p.add_argument("--map", choices=("rtabmap", "internal"), default="rtabmap")
     p.add_argument("--via-gcs", dest="via_gcs", action="store_true", help="send the sticks to the GCS (EXPLORE button) instead of the sim FC: the real-drone path")
     p.add_argument("--gcs-port", dest="gcs_port", type=int, default=5766)
-    a = p.parse_args(); rclpy.init(); n = Explorer(a)
+    a = p.parse_args(); a.control = a.control or ("velocity" if a.via_gcs else "lqr"); 
+    if a.control == "velocity" and not a.via_gcs: p.error("--control velocity needs --via-gcs (the speed goes through the GCS and the radio to the FC velocity mode)")
+    rclpy.init(); n = Explorer(a)
     try:
         while rclpy.ok() and n.stage != "done": rclpy.spin_once(n, timeout_sec=0.05)
     except KeyboardInterrupt: pass

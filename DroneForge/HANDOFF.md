@@ -179,3 +179,11 @@ CH11 1600-1800 us = POS HOLD + velocity commands: CH12 forward / CH16 right spee
 
 ## 6m (2026-11-30) sensor-loss auto-land 1.0 s -> 3.0 s (owner)
 - safety.py `sensor_loss_s` 3.0. Meanwhile the FC keeps holding on its EKF (baro + flow); the GCS lands only if the range stays silent for 3 s. Test updated.
+
+## 6n (2026-11-30) EXPLORE velocity mode, explorer side (PC code only; firmware v4.9 as flashed; Gazebo NOT run)
+Why: roam.py control="lqr" outputs TILT-ANGLE sticks from a PC lateral LQR (tuned for tilt -> acceleration). The first velocity mode mapped those sticks to a SPEED, so the explorer's loop sat on top of the FC's speed loop (nested, untuned loops; flight B 15:14 oscillated, sign flips ~1 s).
+- `nimbus_core/roam.py`: new `control="velocity"` (RoamConfig kpos 0.6 1/s, vcorr_max 0.15 m/s, vback 0.10 m/s). `Command.velocity/vf/vr` = wanted BODY speed (m/s forward, right) = path speed along the tangent + a capped pull to the path reference, rotated by the yaw; cap cruise + vcorr_max; too close ahead -> vf -0.10; walls beside (camera + map) push away, never toward one closer than 0.40 m; hover / retreat = zero-speed velocity commands (the FC brakes and holds). The "lqr" mode is unchanged.
+- `realmap/real_explore.py`: `--control velocity` (default) | `lqr`; sends {"vf","vr","yaw"}; heartbeats / stale = zero. `gazebo/controllers/house_explore.py`: `--control` velocity is the default with --via-gcs (refused without it).
+- Gazebo FC side: `sim_radio.py` decodes CH11 1600-1800 us + CH12/CH16 to cmd["vel"]; `fc_v4_5_bridge.py` DF_FW=v49 (libhh_v49.so) uses xyUpdateVel for a fresh command (<0.5 s, >= 0.02 m/s), brake-then-hold when it ends; sim_radio knows v48/v49 for the VO aid.
+- Tests: test_roam_velocity.py (conversion, caps, back-off, walls, closed loop on a 4 x 4 m room with a 0.6 s lag + 0.2 s delay speed loop: goes to the frontier at 0.25 m/s, no hunting), test_explore_velocity.py::TestVelocityThroughTheGcsSimulator (explorer packet -> GCS -> v4.9 model -> plant: 0.15 m/s tracked, stops 1.14 m on, height held), test_real_explore.py adapted.
+- NOT done: a Gazebo run (needs the RTX laptop: depth server + DA3; owner runs sims). Command: `DF_FW=v49 ./sim.sh start` (opens the GCS), take off in the GCS, press EXPLORE; the explorer log is /tmp/droneforge_explore.log.

@@ -55,9 +55,9 @@ class TestRealExplorerLogic(unittest.TestCase):
             n = len(sent); core.step(); outs.append(sent[n:])
         d = [x for step in outs for x in step if "yaw" in x]
         self.assertTrue(d); self.assertTrue(any(abs(x["yaw"]) > 0.0 for x in d))                          # the first thing it does is the 360 degree look
-        for x in d:                                                                                         # sane numbers; the GCS applies its own caps on top
-            self.assertTrue(all(math.isfinite(v) for v in (x["roll"], x["pitch"], x["yaw"])))
-            self.assertLessEqual(abs(x["roll"]), 1.0); self.assertLessEqual(abs(x["pitch"]), 1.0)
+        for x in d:                                                                                         # sane numbers; the GCS applies its own caps on top (default control = velocity: vf / vr in m/s)
+            self.assertTrue(all(math.isfinite(v) for v in (x.get("vf", x.get("roll")), x.get("vr", x.get("pitch")), x["yaw"])))
+            self.assertLessEqual(abs(x.get("vf", 0.0)), 0.5); self.assertLessEqual(abs(x.get("vr", 0.0)), 0.5); self.assertLessEqual(abs(x.get("roll", 0.0)), 1.0); self.assertLessEqual(abs(x.get("pitch", 0.0)), 1.0)
 
     def test_stale_input_while_roaming_centres_the_sticks_then_parks_and_tells_the_gcs(self):
         core, clk, sent = _core(); _feed_all(core, clk); core.on_gcs({"explore": True}, clk()); clk.t += 0.05; core.step(); self.assertEqual(core.stage, "roam")

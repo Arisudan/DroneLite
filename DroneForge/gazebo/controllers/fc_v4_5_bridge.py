@@ -30,7 +30,7 @@ from std_msgs.msg import String
 #   rev1 = v4.6-rev1 (FLASHED on the drone, not yet flown); the last FLOWN build is v4.6
 HERE = os.path.dirname(os.path.abspath(__file__))
 DF_FW = os.environ.get("DF_FW", "v47")
-SO_PATH = os.path.join(HERE, {"v47": "libhh_v47.so", "v471": "libhh_v471.so", "v472": "libhh_v471.so", "v473r": "libhh_v473R.so", "v474r": "libhh_v474R.so", "v474r1": "libhh_v474R1.so", "v48": "libhh_v48.so", "rev1": "libhh_v46rev1.so"}.get(DF_FW, "libhh.so"))      # v471 = v4.7.1 (2026-11-24: height-change feed-forward)
+SO_PATH = os.path.join(HERE, {"v47": "libhh_v47.so", "v471": "libhh_v471.so", "v472": "libhh_v471.so", "v473r": "libhh_v473R.so", "v474r": "libhh_v474R.so", "v474r1": "libhh_v474R1.so", "v48": "libhh_v48.so", "v49": "libhh_v49.so", "rev1": "libhh_v46rev1.so"}.get(DF_FW, "libhh.so"))      # v471 = v4.7.1 (2026-11-24: height-change feed-forward)
 if not os.path.exists(SO_PATH):
     SO_PATH = os.path.expanduser("~/Music/DroneForge/tools_scripts/fc_hold_sim/libhh.so")
 
@@ -80,6 +80,10 @@ class FcBridgeNode(Node):
         self.v47 = hasattr(self.lib, "xy_update_st")
         if self.v47:
             self.lib.xy_update_st.argtypes = [ctypes.c_float] * 4 + [ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.POINTER(ctypes.c_float)]
+        self.has_vel = hasattr(self.lib, "xy_update_vel")                    # v4.9 velocity mode (CH11 1600..1800 us, CH12 / CH16 = speed): DF_FW=v49
+        if self.has_vel:
+            self.lib.xy_update_vel.argtypes = [ctypes.c_float] * 6 + [ctypes.POINTER(ctypes.c_float)]
+        self.vel_cmd = None; self.vel_t = 0.0; self.vel_was = False
         self.xy_paused = False; self.prev_hold = 0; self.aid = None; self.aid_t = 0.0
         self.get_logger().info(f"FC firmware hold laws: {os.path.basename(SO_PATH)} ({'v4.7 ST' if self.v47 else 'v4.6-rev1 (flashed)'})")
         self.out_xy = (ctypes.c_float * 2)()
@@ -249,6 +253,8 @@ class FcBridgeNode(Node):
                 self.stick_roll = float(data.get("roll", 0.0))
                 self.stick_yaw = float(data.get("yaw", 0.0))
                 if "throttle" in data: self.stick_throttle = max(0.0, min(1.0, float(data["throttle"])))      # throttle stick (sim_radio.py): used only in MANUAL (FC height hold off)
+                if "vel" in data:                                                    # v4.9: wanted body speed [forward, right] m/s (sim_radio.py decodes CH12 / CH16 while CH11 = 1600..1800 us), None = no command
+                    v = data["vel"]; self.vel_cmd = (float(v[0]), float(v[1])) if v else None; self.vel_t = time.time()
                 if "aid" in data:                                                    # v4.7: the PC's visual-odometry position aid (MSP2_DF_POS_AID through sim_radio.py): [forward m, right m, valid]
                     a = data["aid"]; self.aid = (float(a[0]), float(a[1])) if a[2] else None; self.aid_t = time.time()
                 if "target_z" in data:
@@ -375,10 +381,17 @@ class FcBridgeNode(Node):
                 if self.xy_paused or (hold and not self.prev_hold): self._xy_anchor()
                 self.xy_paused = False; self.prev_hold = hold
                 vf, vr = self._fc_velocity(dt)
-                if self.v47:
+                vc = self.vel_cmd if (self.has_vel and hold and self.vel_cmd is not None and time.time() - self.vel_t < 0.5 and (abs(self.vel_cmd[0]) >= 0.02 or abs(self.vel_cmd[1]) >= 0.02)) else None
+                if vc is not None:                                                 # the firmware's xyUpdateVel: track the wanted speed (no position term)
+                    self.lib.xy_update_vel(dt, vf, vr, measured_z, vc[0], vc[1], self.out_xy); self.vel_was = True
+                else:
+                  if self.vel_was:                                                   # the command ended: brake first, then hold where it stopped (firmware xyBrakeThenHold)
+                    if hasattr(self.lib, "xy_brake"): self.lib.xy_brake()
+                    self.vel_was = False
+                  if self.v47:
                     aid = self.aid if (self.aid is not None and time.time() - self.aid_t < 0.3) else None
                     self.lib.xy_update_st(dt, vf, vr, measured_z, hold, self.stick_pitch, self.stick_roll, 1 if aid else 0, aid[0] if aid else 0.0, aid[1] if aid else 0.0, self.out_xy)
-                else:
+                  else:
                     self.lib.xy_update(dt, vf, vr, measured_z, hold, self.out_xy)
                 target_roll_deg = float(self.out_xy[0])
                 target_pitch_deg = float(self.out_xy[1])

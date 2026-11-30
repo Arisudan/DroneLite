@@ -42,7 +42,10 @@ class RoamConfig:
     max_time: float = 720.0
     max_pose_age: float = 0.6       # s, stop when the FC pose is older than this
     max_depth_age: float = 2.5      # s, hold still when the depth is older than this
-    control: str = "lqr"            # "lqr" = Nimbus-style tilt-angle control on the PC; "stick" = speed-to-stick (legacy)
+    control: str = "lqr"            # "lqr" = Nimbus-style tilt-angle control on the PC; "stick" = speed-to-stick (legacy); "velocity" = the wanted body VELOCITY (m/s) goes to the FC (firmware v4.9 velocity mode tracks it with its own flow loop; no PC tilt loop)
+    kpos: float = 0.6               # velocity mode: 1/s, position error to the path reference -> extra speed
+    vcorr_max: float = 0.15         # velocity mode: m/s, cap of that correction
+    vback: float = 0.10             # velocity mode: m/s backwards when too close to something
     plant_path: str = ""            # config/plant.json from tools/sysid_plant.py (K, D of our drone)
     wn: float = 1.1
     zeta: float = 0.77
@@ -64,6 +67,8 @@ class Command:
     pitch: float = 0.0; roll: float = 0.0; yaw: float = 0.0
     text: str = ""; done: bool = False; reason: str = ""
     lateral: bool = False                    # True: pitch/roll are PC tilt commands (the FC must not run its own xy hold); False: the FC keeps holding by itself
+    velocity: bool = False                   # True (control "velocity"): vf / vr are the wanted BODY speeds, m/s (forward, right); 0 / 0 = the FC brakes and holds the position; pitch/roll are not used
+    vf: float = 0.0; vr: float = 0.0
 
 
 class SpeedProfile:
@@ -250,11 +255,30 @@ class Roamer:
             out.append(pts[j]); i = j
         return out, (best[3], best[4])
 
+    def _velocity_command(self, p: Pose, vw, back: bool, cl, ys: float, text: str) -> Command:
+        """Control "velocity": the wanted WORLD velocity (path speed along the tangent + a capped pull back to the path reference) -> body forward / right m/s for the FC's velocity mode.
+        Same wall rules as the tilt version: too close ahead = back off at vback; a wall closer than 0.45 m beside the drone (camera or map) pushes away, never toward one closer than 0.40 m."""
+        c = self.cfg; e = (self.p_ref[0] - p.x, self.p_ref[1] - p.y); en = math.hypot(*e)
+        k = c.kpos * min(en, c.vcorr_max / max(c.kpos, 1e-6)) / max(en, 1e-9) if en > 1e-9 else 0.0                  # pull = kpos * error, capped at vcorr_max
+        wx, wy = vw[0] + e[0] * k, vw[1] + e[1] * k
+        cy, sy = math.cos(p.yaw), math.sin(p.yaw)
+        vf = wx * cy + wy * sy; vr = -(-wx * sy + wy * cy)                                                                # body forward; right = -left (the roamer's yaw is counter-clockwise, y is left)
+        spd = math.hypot(vf, vr); cap = max(c.cruise, 0.05) + c.vcorr_max
+        if spd > cap: vf, vr = vf * cap / spd, vr * cap / spd
+        if back: vf, vr = -c.vback if p.vf > -0.15 else 0.0, 0.0
+        side = self.map_side_clearance(p)
+        dl = min(cl[1] if cl is not None else 9.0, side[0] if side else 9.0); dr = min(cl[2] if cl is not None else 9.0, side[1] if side else 9.0)
+        if min(dl, dr) < 0.45 and abs(dl - dr) > 0.1: vr = float(np.clip(vr + (0.10 if dl < dr else -0.10) * (0.45 - min(dl, dr)) / 0.25, -cap, cap))
+        if dr < 0.40: vr = min(vr, 0.0)                                                                                   # right is +: never move TOWARD a wall closer than 0.4 m
+        if dl < 0.40: vr = max(vr, 0.0)
+        return Command(0.0, 0.0, ys, text, velocity=True, vf=float(vf), vr=float(vr))
+
     def _vel_world(self, p: Pose):
         c, s = math.cos(p.yaw), math.sin(p.yaw); return p.vf * c - p.vl * s, p.vf * s + p.vl * c
 
     def _hover(self, p: Pose, dt: float, yaw: float = 0.0, text: str = "") -> Command:
         """Hold the position with the same PC law (a PC-controlled drone must keep sending tilt commands; if they stop, the FC takes over its own hold)."""
+        if self.cfg.control == "velocity": return Command(yaw=yaw, text=text, velocity=True)               # zero speed: the FC brakes and holds the position itself
         if self.cfg.control != "lqr": return Command(yaw=yaw, text=text)
         if self.hold_ref is None: self.hold_ref = (p.x, p.y); self.lqr.reset(); self.track = None; self.p_ref = None
         pd, rd = self.lqr.step(dt, p.yaw, (p.x, p.y), self.hold_ref, self._vel_world(p), (0.0, 0.0), (p.wp, p.wr))
@@ -277,6 +301,7 @@ class Roamer:
         if self.waiting_goal is not None and now >= self.wait_until: self.blacklist.append(self.waiting_goal); self.waiting_goal = None      # the map had its time: whatever is still unknown there will not be revealed from here
         if now < self.wait_until: return self._hover(p, dt, 0.25, "reached a goal: looking around while the map updates")
         if now < self.retreat_until and self.cfg.control == "lqr": return Command(deg_to_stick(-3.0), 0.0, 0.0, "retreating from a wall", lateral=True)
+        if now < self.retreat_until and self.cfg.control == "velocity": return Command(0.0, 0.0, 0.0, "retreating from a wall", velocity=True, vf=-self.cfg.vback)
         if now - self.last_plan > self.cfg.replan_s or not self.path:
             self.last_plan = now; r = self.plan(p, self.relax)
             if r == "wait": return self._hover(p, dt, 0.0, "waiting for the map")
@@ -354,11 +379,12 @@ class Roamer:
                 return self._hover(p, dt, 0.0, "STALL: not moving although commanded; obstacle marked, replanning")
         else: self.stall_t = None
         text = f"pos ({p.x:.1f},{p.y:.1f}) v {p.vf:.2f}/{v_ref:.2f} m/s goal {None if self.goal is None else (round(self.goal[0], 1), round(self.goal[1], 1))} path {len(self.path)} clear {None if cl is None else round(cl[0], 2)} frames {self.map.frames}"
-        if self.cfg.control == "lqr" and self.track is not None and (self.backing or abs(err) >= 0.35):
+        if self.cfg.control in ("lqr", "velocity") and self.track is not None and (self.backing or abs(err) >= 0.35):
             self.s_ref = self.track.project((p.x, p.y)); self.p_ref = None                                                   # the reference stays at the drone while backing off: no forward surge afterwards
-        if self.cfg.control == "lqr" and self.track is not None:
+        if self.cfg.control in ("lqr", "velocity") and self.track is not None:
             if self.p_ref is None or math.hypot(self.p_ref[0] - p.x, self.p_ref[1] - p.y) < 0.6: self.s_ref = min(self.s_ref + v_ref * dt, self.track.total)     # the reference waits for the drone when it lags
             self.p_ref, tan = self.track.at(self.s_ref); vr = (v_ref * tan[0], v_ref * tan[1]) if self.s_ref < self.track.total - 1e-6 else (0.0, 0.0)
+            if self.cfg.control == "velocity": return self._velocity_command(p, vr, back, cl, ys, text)
             pd, rd = self.lqr.step(dt, p.yaw, (p.x, p.y), self.p_ref, self._vel_world(p), vr, (p.wp, p.wr))
             if back: pd = -3.0 if p.vf > -0.15 else 0.0                                                                   # too close: tilt back to brake and retreat, at most 0.15 m/s backwards
             if p.vf > 1.5 * self.cfg.cruise: pd = min(pd, 0.0)                                                              # far above the commanded speed: never push forward

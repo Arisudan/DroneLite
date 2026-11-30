@@ -39,9 +39,15 @@ def yaw_of(q) -> float:
     return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
 
+def steer_packet(c) -> dict:
+    """What the GCS gets (nimbus_core/steering.py): control "velocity" = the wanted body speed in m/s, otherwise the tilt sticks. Yaw: Betaflight + = clockwise, the roamer's yaw is counter-clockwise."""
+    if getattr(c, "velocity", False): return {"vf": c.vf, "vr": c.vr, "yaw": -c.yaw}
+    return {"roll": c.roll, "pitch": c.pitch, "yaw": -c.yaw}
+
+
 def make_config(a) -> RoamConfig:
     return RoamConfig(cruise=a.cruise, accel=a.accel, jerk=a.jerk, kff=a.kff, kp=a.kp, ki=a.ki, stop_m=a.stop_m, slow_m=a.slow_m, back_m=a.back_m, inflate=a.inflate, replan_s=a.replan_s,
-                      goal_timeout=a.goal_timeout, max_time=a.max_time, control="lqr", plant_path=os.path.join(DF, "gazebo", "config", "plant.json"), max_tilt_deg=a.max_tilt)
+                      goal_timeout=a.goal_timeout, max_time=a.max_time, control=a.control, plant_path=os.path.join(DF, "gazebo", "config", "plant.json"), max_tilt_deg=a.max_tilt)
 
 
 class RealCore:
@@ -121,7 +127,7 @@ class RealCore:
         self.lost_since = None
         x, y, yaw, vf, vl = self.fc
         c = self.roam.step(now, now, dt, Pose(x, y, yaw, vf, vl, self.tilt(now), now - self.fc_t, 0.0, 0.0))
-        self.send_fn({"roll": c.roll, "pitch": c.pitch, "yaw": -c.yaw})        # Betaflight: yaw + = clockwise, the roamer's yaw is counter-clockwise
+        self.send_fn(steer_packet(c))
         if now - self.last_say > 2.0 and c.text: self.last_say = now; self.say("  " + c.text)
         if c.done:
             self.park(c.reason)
@@ -153,6 +159,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-time", dest="max_time", type=float, default=600)
     p.add_argument("--max-tilt", dest="max_tilt", type=float, default=10.0, help="deg; the GCS caps the sticks at 0.40 = 10.9 deg, so ask for no more")
     p.add_argument("--gcs-port", dest="gcs_port", type=int, default=5766)
+    p.add_argument("--control", choices=("velocity", "lqr"), default="velocity", help="velocity = the explorer sends the wanted SPEED (firmware v4.9 velocity mode tracks it); lqr = the old PC tilt controller (sticks; do not use with v4.9 velocity mode)")
     return p
 
 

@@ -127,3 +127,46 @@ class TestFcModelVelocity(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(os.path.exists(V49), "libhh_v49.so missing")
+class TestVelocityThroughTheGcsSimulator(unittest.TestCase):
+    """The whole PC path with the v4.9 firmware law in the simulated FC: explorer packet -> SteerLink -> autonomy (CH11 1700 us, CH12 / CH16) -> FC velocity mode -> plant."""
+
+    def test_forward_speed_is_tracked_and_it_stops_when_the_command_stops(self):
+        import math
+        old = M.LIB_CANDIDATES; M.LIB_CANDIDATES = (V49,)
+        core = NimbusCore(); d = core.director; au = d._au
+        st = dataclasses.replace(au.settings, hover_height=0.5, ceiling_m=1.5, thr_hover0=0.66, thr_max=0.85, measured=True, batt_ref_v=13.8, profile="fc")
+        self.assertTrue(d.apply_settings(st, persist=False).ok)
+        core.connect_sim(params=dataclasses.replace(S.plant_params(st), hover_thr=0.72), ctrl_delay_s=0.1)
+        au.steer = SteerLink(port=0)
+        def run(sec, packet=None):
+            t_end = time.monotonic() + sec; n = 0
+            while time.monotonic() < t_end:
+                core.tick(); time.sleep(0.01); n += 1
+                if packet is not None and n % 5 == 0: au.steer.feed(json.dumps(packet).encode())
+        try:
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 20 and not (d.preflight_input().get("range_m") is not None and (d.preflight_input().get("link_lq") or 0) > 0): core.tick(); time.sleep(0.01)
+            run(4); self.assertTrue(d.arm().ok)
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 25 and d.state().phase != "armed": core.tick(); time.sleep(0.01)
+            self.assertEqual(d.state().phase, "armed"); self.assertTrue(d.takeoff(0.5).ok)
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 100 and d.state().phase != "holding": core.tick(); time.sleep(0.01)
+            self.assertEqual(d.state().phase, "holding"); run(6)
+            self.assertTrue(d.explore(True).ok); sim = core.sess.sim; x0, y0 = sim.x, sim.y
+            run(4, {"vf": 0.15, "vr": 0.0})                                              # speed up
+            vs = []; t_end = time.monotonic() + 4
+            while time.monotonic() < t_end: run(0.1, {"vf": 0.15, "vr": 0.0}); vs.append(sim.vx)
+            self.assertGreater(sum(vs) / len(vs), 0.09); self.assertLess(sum(vs) / len(vs), 0.22)       # the FC tracks the commanded 0.15 m/s (the sim's flow model has noise and lag)
+            self.assertLess(max(abs(v) for v in vs), 0.35); self.assertLess(abs(sim.y - y0), 0.6)         # no wild swing, no big sideways drift
+            moved = sim.x - x0; self.assertGreater(moved, 0.8)
+            run(8)                                                                           # no packets: stale = speed 0 = the FC brakes and holds
+            self.assertLess(math.hypot(sim.vx, sim.vy), 0.06); stop_x = sim.x
+            run(3); self.assertLess(abs(sim.x - stop_x), 0.15)                                # and it stays there
+            self.assertLess(abs(sim.z - 0.5), 0.25)                                           # the height held throughout
+            d.land()
+        finally:
+            au.steer.stop(); core.disconnect(); M.LIB_CANDIDATES = old
