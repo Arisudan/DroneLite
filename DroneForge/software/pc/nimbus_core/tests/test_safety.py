@@ -78,9 +78,10 @@ class TestBattery(unittest.TestCase):
 
 class TestSensorsAndLink(unittest.TestCase):
     def test_ceiling_requests_landing_once(self):
-        m = mon(); m.feed_range(1.0, 3.2)
-        self.assertEqual(m.check(1.0, True)[0].code, "ceiling"); self.assertEqual(m.land_request, "ceiling")
-        m.feed_range(1.1, 3.3); self.assertEqual(m.check(1.1, True), [])
+        m = mon(); m.feed_range(1.0, 3.2); m.feed_range(1.05, 3.2); self.assertEqual(m.check(1.05, True), [])      # two frames above the ceiling are not enough (a single spike must not land the drone)
+        m.feed_range(1.08, 0.5); m.feed_range(1.09, 3.2); m.feed_range(1.1, 3.2); self.assertEqual(m.check(1.1, True), [])   # a good frame in between restarts the count
+        m.feed_range(1.12, 3.2); self.assertEqual(m.check(1.12, True)[0].code, "ceiling"); self.assertEqual(m.land_request, "ceiling")
+        m.feed_range(1.2, 3.3); self.assertEqual(m.check(1.2, True), [])
 
     def test_lost_range_while_flying_lands_but_not_on_the_ground(self):
         m = mon(); m.feed_range(1.0, 0.5); m.feed_link(2.5, 100)

@@ -170,3 +170,9 @@ CH11 1600-1800 us = POS HOLD + velocity commands: CH12 forward / CH16 right spee
 - Raw flow (drone axes, no EKF): forward moves read forward ~+0.46 (x0.81 mean), right moves read right (x1.07 mean); cross axis of the raw flow 0.0-0.15 m. The flow-axis fix works on the real FC.
 - EKF in the same run: forward x0.79 (one unclear move), right x1.30, cross-axis leak 0.2-0.3 m on several moves (back moves read -0.96 / -0.77 for 0.5 m): by hand the EKF is noisier than the raw flow. The earlier 14:41 run (v4.8.4) gave x0.88 / x1.20.
 - The per-step "raw flow alone" line of this run was printed with the v4.8 axis labels (forward/right exchanged) when --flow-drone-axes was set; fixed in ekf_bench_live.py (the VERDICT lines were right).
+
+## 6l (2026-11-30) v4.9 flights analysed; hold log gets the velocity commands; ceiling 1.0 -> 1.5 m (owner) + 3-frame debounce
+- 15:14 hold CSV (4 flights): A sensor_lost land at 0.5 m (known range dropout); B EXPLORE ~52 s at ~0.5 m, EKF speed rms 0.23 / max 0.71 m/s, tilt at the +-4 deg limit, sign flips ~1 s apart at the end (SAFE at 166 s); C landed by the CEILING guard on a single ~2.5 m range spike in the telemetry (the FC log range max was 0.74 m); D FC hold fault at 0.12 m on take-off. Motors M3 low (0.57-0.62 vs 0.73-0.85).
+- Whether the FC velocity mode really got commands could not be told (no rcData in the BFL; debug[2..3] = command OR VO aid).
+- hold_log.py: new last columns sent_vel_fwd_mps, sent_vel_right_mps (what the GCS sent on CH12/CH16), fc_ch12_us, fc_ch16_us (what the FC reports receiving), steer_hz (explorer packets/s).
+- safety.py: ceiling guard needs `ceiling_samples` = 3 consecutive range frames above the limit; config/flight_settings.json ceiling_m 1.0 -> 1.5 (backup .bak_2026-11-30). Tests updated/added.

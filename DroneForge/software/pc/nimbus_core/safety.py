@@ -25,6 +25,7 @@ class SafetyConfig:
     batt_hold_s: float = 3.0               # filtered voltage must stay below the limit this long (ignores throttle punch sag)
     batt_filter_tau_s: float = 2.0
     max_height_m: float = 3.0              # ceiling/perimeter guard (indoor)
+    ceiling_samples: int = 3               # 2026-11-30: this many CONSECUTIVE range frames above the ceiling are needed (one 2.5 m spike in the telemetry landed a 0.6 m flight)
     sensor_loss_s: float = 1.0             # no range frame for this long while airborne -> land
     link_lq_min: float = 20.0
     link_loss_s: float = 1.5               # radio link below link_lq_min (or no link frame) this long while armed -> land
@@ -49,6 +50,7 @@ class SafetyMonitor:
         self.vbat_f: Optional[float] = None
         self.t_batt: Optional[float] = None
         self.range_m: Optional[float] = None
+        self._ceil_n = 0
         self.t_range: Optional[float] = None
         self.lq: Optional[float] = None
         self.t_link: Optional[float] = None
@@ -74,6 +76,7 @@ class SafetyMonitor:
 
     def feed_range(self, now: float, metres: float) -> None:
         self.range_m, self.t_range = metres, now
+        self._ceil_n = self._ceil_n + 1 if metres > self.cfg.max_height_m else 0
 
     def feed_link(self, now: float, lq: float) -> None:
         self.lq, self.t_link = lq, now
@@ -83,6 +86,7 @@ class SafetyMonitor:
         """Operator's arm request went low: clear the latches (a new arming starts clean)."""
         self.disarm_latched = None
         self.land_request = None
+        self._ceil_n = 0
         self._tilt_since = None
         self._warned.discard("ceiling")
 
@@ -132,7 +136,7 @@ class SafetyMonitor:
             elif per_cell > c.batt_warn_v_cell + 0.10:
                 self._warned.discard("battery_warn")
         # --- ceiling / perimeter ---
-        if armed and self.range_m is not None and self.t_range is not None and now - self.t_range < 1.0 and self.range_m > c.max_height_m:
+        if armed and self.range_m is not None and self.t_range is not None and now - self.t_range < 1.0 and self.range_m > c.max_height_m and self._ceil_n >= c.ceiling_samples:
             if "ceiling" not in self._warned:
                 self._warned.add("ceiling")
                 self.land_request = self.land_request or "ceiling"

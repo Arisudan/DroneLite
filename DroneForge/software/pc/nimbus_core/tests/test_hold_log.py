@@ -17,6 +17,16 @@ class TestHoldLog(unittest.TestCase):
         r = dict(zip(COLS, rows[-1])); self.assertEqual(r["core_aid_fwd_m"], "0.12"); self.assertEqual(r["vo_anchor"], "1"); self.assertEqual(r["sent_arm"], "1")
         core.disconnect(); n = len(rows); hl.sample(Controls()); self.assertIsNone(hl.f)
 
+    def test_velocity_command_columns(self):
+        from nimbus_pc.mapper import vel_to_ticks
+        d = tempfile.mkdtemp(); core = NimbusCore(); core.connect_sim(); self.addCleanup(core.disconnect)
+        t = [0.0]; hl = HoldLog(core, d, clock=lambda: t[0])
+        for i in range(5): t[0] += 0.1; hl.sample(Controls(arm=True, aux8=vel_to_ticks(0.15), aux12=vel_to_ticks(-0.10)))
+        hl.close(); rows = list(csv.reader(open(hl.path))); r = dict(zip(COLS, rows[-1]))
+        self.assertAlmostEqual(float(r["sent_vel_fwd_mps"]), 0.15, delta=0.002); self.assertAlmostEqual(float(r["sent_vel_right_mps"]), -0.10, delta=0.002)
+        self.assertEqual(r["steer_hz"], "0.0")                                           # the explorer listener is not running here
+        self.assertIn("fc_ch12_us", COLS); self.assertIn("fc_ch16_us", COLS); self.assertEqual(COLS[-1], "steer_hz"); self.assertEqual(COLS.index("events"), len(COLS) - 6)
+
     def test_disarmed_is_slow(self):
         d = tempfile.mkdtemp(); core = NimbusCore(); core.connect_sim(); self.addCleanup(core.disconnect)
         t = [0.0]; hl = HoldLog(core, d, clock=lambda: t[0])
