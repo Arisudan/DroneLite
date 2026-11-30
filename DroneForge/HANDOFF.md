@@ -201,3 +201,11 @@ Why: roam.py control="lqr" outputs TILT-ANGLE sticks from a PC lateral LQR (tune
 - Cleaned: `./map.sh stop`, `./sim.sh stop` -> 0 processes. The velocity loop itself is still NOT judged (the first real test was contaminated).
 - steer_test.py now refuses to start while real_explore.py / house_explore.py runs (`--force` overrides); matches only `python3 .../real_explore.py` command lines.
 - Odd numbers in the explorer log to look at later: "v 1.18 m/s" at one point, goal flipping between (2.6,-5.1) and (-1.6,-1.8).
+
+## 6q (2026-11-30 17:34) CLEAN velocity-mode test on the real drone (v4.9, no explorer, steer_senders = 1): WORKS at +-0.15 m/s
+- Hold CSV 20261130_173428, BFL LOG00001_053000_4 (the BFL ends at 119.6 s, i.e. during the steer test; no disarm event: the SD log stopped ~49 s before the flight ended; BFL t = CSV t - ~19 s).
+- The FC received exactly the commanded steps (debug[2..3]): fwd +151, back -149, right +151, left -149 mm/s, 3 s each.
+- EKF response (1 s medians): fwd step mean ~+0.065 (peak +0.125), 2 s coast after; back step peak -0.235 (overshoot 1.6x) then +0.12; right step ~+0.11-0.13; left step -0.14..-0.17 (tracks). Direction right 4/4, lag ~1-2 s, tilt <= 2 deg, no runaway, no SAFE. EKF noise alone ~0.08 m/s rms, so finer judgement is not possible; EKF speed is not truth (displacement not measured).
+- Hover before EXPLORE showed a post-take-off swing (EKF speed up to 0.55 m/s around CSV 51-55 s, no VO aid) that settled; EXPLORE with zero command was calm (rms 0.077, max 0.18). Range dipped to 0.25 m once during the test; height 0.36-0.59 m (the known +-0.1 bobbing).
+- Earlier 16:25-16:36 flights were explorer flights (real_explore.py running): not evidence against the loop.
+- Open before an explorer flight: explorer in Gazebo first (DF_FW=v49 ./sim.sh start), explorer odom oddities (v 1.18 m/s, goal flipping), real displacement check of the speed command, SD log ended early.
