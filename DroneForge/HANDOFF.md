@@ -157,3 +157,7 @@ CH11 1600-1800 us = POS HOLD + velocity commands: CH12 forward / CH16 right spee
 ## 6h (2026-11-30) flow scale: bench 14:29 gave EKF scale x0.44 fwd / x0.54 right; code trace
 - Firmware chain checked, no stray factor: MTF parse (optrange_mtf.c, int16 at payload 12..15, no scaling) -> speed = flow[cm/s @1 m] x range[cm] x 1e-4 (kinematic_estimator.c) -> EKF flow update; gate 1.0 m/s and the variance inflations (quality up to x5, rate/yaw) cannot explain a factor 2 at 0.17 m/s.
 - So the factor is in the data (sensor units / height used / hand distance), not a code constant. `ekf_bench_live.py --guided` now also prints the RAW flow speed (flow x range, no EKF) per move and its scale: raw ~ EKF = sensor/units/height; raw ~ 1.0 but EKF low = the EKF damps it. Rerun with tape marks 0.5 m apart, 5 slides per axis (STEPS has 4 per axis).
+
+## 6i (2026-11-30 14:41) flow/EKF scale with tape marks 0.5 m: EKF x0.88 forward, x1.20 right (sign OK) -> about 1.0, +-20 %
+- The first bench (x0.44 / x0.54) was the hand moving ~0.25 m, not an error of the drone. Raw flow x range reads 0.42-0.63 m per 0.5 m move = scale ~1.0-1.1, so the sensor units and the conversion are right and the EKF does not damp it.
+- The raw flow telemetry axes are the SENSOR's: its "right" = the drone's forward, its "forward" = the drone's right (the FC aligns them). ekf_bench_live.py now pairs them that way. No firmware change needed for the speed scale: v4.9 speed commands are about true speed (+-20 %).
