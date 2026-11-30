@@ -153,3 +153,7 @@ CH11 1600-1800 us = POS HOLD + velocity commands: CH12 forward / CH16 right spee
 - Sim: `fc_hold_model.py` + `simsession.py` run velocity mode when the library has `xy_update_vel` (FC_HOLD_LIB=.../libhh_v49.so; the default libhh.so is old and just holds).
 - Tests: `nimbus_core/tests/test_explore_velocity.py` (mapper, steering, tool, autonomy gate, model); `test_steering.py` keeps the legacy raw-stick path with `explore_velocity=False`.
 - Before flashing v4.9: check the flow scale on the bench (`tools_scripts/ekf_bench_live.py --guided`: "scale x" per axis; the 11-26 bench gave 0.5-1.0).
+
+## 6h (2026-11-30) flow scale: bench 14:29 gave EKF scale x0.44 fwd / x0.54 right; code trace
+- Firmware chain checked, no stray factor: MTF parse (optrange_mtf.c, int16 at payload 12..15, no scaling) -> speed = flow[cm/s @1 m] x range[cm] x 1e-4 (kinematic_estimator.c) -> EKF flow update; gate 1.0 m/s and the variance inflations (quality up to x5, rate/yaw) cannot explain a factor 2 at 0.17 m/s.
+- So the factor is in the data (sensor units / height used / hand distance), not a code constant. `ekf_bench_live.py --guided` now also prints the RAW flow speed (flow x range, no EKF) per move and its scale: raw ~ EKF = sensor/units/height; raw ~ 1.0 but EKF low = the EKF damps it. Rerun with tape marks 0.5 m apart, 5 slides per axis (STEPS has 4 per axis).

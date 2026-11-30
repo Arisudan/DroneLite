@@ -42,23 +42,30 @@ def guided(core, sleep=time.sleep, ask=input) -> int:
     """Eight prompted moves of 0.5 m. For each one the EKF velocity is integrated over a 6 s window: the sign says whether the axis is right, the size says the scale."""
     print("GUIDED EKF TEST (disarmed). Hold the drone level ~20 cm over a textured surface, nose at a fixed spot, do not turn it.")
     print("For each step: press Enter, count 3-2-1, then slide the drone slowly (about 3 s) exactly 0.5 m in the named direction and keep it still until the next prompt.\n")
-    res = {"fwd": [], "right": []}
+    res = {"fwd": [], "right": []}; raw = {"fwd": [], "right": []}              # raw = the optical-flow speed alone (flow x range, no EKF), to tell a sensor/units error from an EKF one
     for i, (name, axis, sgn) in enumerate(STEPS, 1):
         ask(f"step {i}/{len(STEPS)}: move {name} 0.5 m.  Enter to start > ")
         for c in (3, 2, 1): print(f"  {c}"); sleep(1.0 if c else 0)
-        print("  GO (move now, slowly)"); t0 = time.monotonic(); dx = dy = 0.0; last = t0
+        print("  GO (move now, slowly)"); t0 = time.monotonic(); dx = dy = 0.0; rx = ry = 0.0; last = t0; last_raw = None
         while time.monotonic() - t0 < WINDOW_S:
             core.tick(); sleep(0.02); now = time.monotonic(); kin = core.hold_log.last.get("kinematic") or {}
             if kin.get("vx_mps") is not None: dx += kin["vx_mps"] * (now - last); dy += kin["vy_mps"] * (now - last)
             last = now
+            op = core.hold_log.last.get("optrange") or {}
+            if op.get("velocity_forward") is not None and op.get("velocity_right") is not None:
+                if last_raw is not None: rx += op["velocity_forward"] * (now - last_raw); ry += op["velocity_right"] * (now - last_raw)
+                last_raw = now
         d = dx if axis == "fwd" else dy; off = dy if axis == "fwd" else dx
+        raw[axis].append((rx if axis == "fwd" else ry) * sgn)
         res[axis].append(d * sgn)                                              # positive = the EKF agrees with the direction you were told
-        print(f"  EKF measured: forward {dx:+.2f} m, right {dy:+.2f} m   -> {'AGREES' if d * sgn > 0.15 else 'OPPOSITE' if d * sgn < -0.15 else 'unclear'} (expected {axis} {sgn:+d}, other axis {off:+.2f})\n")
+        print(f"  EKF measured: forward {dx:+.2f} m, right {dy:+.2f} m   -> {'AGREES' if d * sgn > 0.15 else 'OPPOSITE' if d * sgn < -0.15 else 'unclear'} (expected {axis} {sgn:+d}, other axis {off:+.2f}); raw flow alone: forward {rx:+.2f} m, right {ry:+.2f} m\n")
     print("=== VERDICT ===")
     for axis, label in (("fwd", "forward"), ("right", "right")):
         v = res[axis]; m = sum(v) / len(v) if v else 0.0
         sign = "SIGN OK" if all(x > 0.15 for x in v) else "INVERTED" if all(x < -0.15 for x in v) else "MIXED / unclear (move more slowly and cleanly, repeat)"
         print(f"  {label:8s} axis: {sign}; mean measured {m:+.2f} m for a true {TRUE_M:.1f} m -> scale x{abs(m) / TRUE_M:.2f}")
+        w = raw[axis]; mr = sum(w) / len(w) if w else 0.0
+        print(f"  {'':8s}   raw flow alone (no EKF): mean {mr:+.2f} m -> scale x{abs(mr) / TRUE_M:.2f}   (raw ~ EKF: the sensor / units are off; raw ~ 1.0 but EKF low: the EKF damps it)")
     return 0
 
 
