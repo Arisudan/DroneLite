@@ -141,3 +141,6 @@ Measured vertical plant gain 11.6 m/s2 per throttle unit vs ~27 assumed => dampi
 
 ## 6e (2026-11-27 16:50) firmware v4.8.4 REBUILT FULL (stamp 16:48:02), NOT FLASHED: kv 0.32 + hover-base learning (tau 8 s) + range anchoring (tau 3 s, +-0.10 m) + az_ff_gain 2.3 + target threshold 5 mm
 Measured plant gain 11.6 vs 27 assumed; EKF z sat +3.7 cm above the range; hand-over base ~0.18 too low. Sim (weak plant + slow disturbance): sd 9.0 -> 4.2 cm. Unflown; range anchoring is untested in sim. Previous builds in previous_kv0.32_only_* (kv only). Debug: debug[4]=z used, [6]=anchor b.
+
+## 6f (2026-11-30) firmware v4.9-velocity BUILT, NOT FLASHED: FC velocity mode for EXPLORE
+CH11 1600-1800 us = POS HOLD + velocity commands: CH12 forward / CH16 right speed, 1500 us = 0, 1 us = 1 mm/s, FC cap 0.30 m/s; command end = brake then hold; debug[2..3] = the command. xyUpdateVel in xy_hold_core.c. Sim bench: 0.20 m/s tracked within 0.03, clamp works. PC side (GCS aux8/aux12/aux7 mapping, SteerLink, sim FC model) is the NEXT step.

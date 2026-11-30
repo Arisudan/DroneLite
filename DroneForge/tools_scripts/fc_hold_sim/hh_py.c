@@ -36,6 +36,7 @@ void xy_defaults(void) { xyDefaults(&XP); xyStart(&XS); }
 float *xy_params(void) { return (float *)&XP; }
 void xy_update(float dt, float fwd, float right, float z, int hold, float *out) { float r, p; xyUpdate(&XS, &XP, dt, fwd, right, z, hold != 0, &r, &p); out[0] = r; out[1] = p; }
 void xy_update_st(float dt, float fwd, float right, float z, int hold, float sp, float sr, int aid, float af, float ar, float *out) { float r, p; xyUpdateST(&XS, &XP, dt, fwd, right, z, hold != 0, sp, sr, aid != 0, af, ar, &r, &p); out[0] = r; out[1] = p; }   /* v4.7 ST */
+void xy_update_vel(float dt, float fwd, float right, float z, float vf, float vr, float *out) { float r, p; xyUpdateVel(&XS, &XP, dt, fwd, right, z, vf, vr, &r, &p); out[0] = r; out[1] = p; }
 int xy_braking(void) { return XS.braking; }
 void xy_brake(void) { xyBrakeThenHold(&XS); }
 int xy_aid_used(void) { return XS.aid_used; }

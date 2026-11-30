@@ -1,0 +1,134 @@
+--- /home/htic/Music/DroneForge/firmware/fc_matek_h743/builds/2026-11-27_fc-hybrid-v4.8.4_BUILT_NOT-FLASHED/src/height_hold.c	2026-11-27 16:48:31.817512038 +0530
++++ src/height_hold.c	2026-11-30 12:56:55.449027150 +0530
+@@ -37,6 +37,11 @@
+ #define HH_RC_MODE_CHANNEL   10      /* rcData[10] = CH11 = AUX7: flight mode. 1100..1399 us = ALT HOLD (sideways loop paused); anything else, including minimum (988), the 1500 us idle value of an unset channel and no signal, = POS HOLD (v4.2) */
+ #define HH_US_ALT_LO         1100
+ #define HH_US_ALT_HI         1400
++#define HH_US_VEL_LO         1600      /* v4.9: MODE channel 1600-1800 us = POS HOLD + velocity commands on CH12 (forward) and CH16 (right): 1500 us = 0, 1 us = 1 mm/s (EXPLORE) */
++#define HH_US_VEL_HI         1800
++#define HH_RC_VELF_CH        11        /* rcData index of CH12 */
++#define HH_RC_VELR_CH        15        /* rcData index of CH16 */
++#define HH_VEL_MIN_CMD       0.02f     /* m/s: below this on both axes there is no command (the normal position hold runs) */
+ #define HH_RC_BASE_CHANNEL   9       /* rcData[9] = CH10: the PC's hover-reference throttle (same scale as the throttle channel); below 1100 us = not provided */
+ #define HH_US_OFF            1100
+ #define HH_US_TARGET_START   1150
+@@ -53,6 +58,7 @@
+ static xyParams_t xyParams;
+ static xyState_t xyState;
+ static bool xyStarted = false;
++static bool velWas = false;       /* v4.9: the last update ran the velocity mode */
+ static bool xyPaused = false;     /* ALT HOLD: the sideways loop is paused (AUX7) */
+ static hhParams_t hhParams;
+ static hhState_t hhState;
+@@ -154,7 +160,7 @@
+ 
+ static void release(bool fault)
+ {
+-    xyHoldAngle[0] = xyHoldAngle[1] = 0.0f; xyStarted = false; xyPaused = false;      /* the sideways hold ends with the height hold */
++    xyHoldAngle[0] = xyHoldAngle[1] = 0.0f; xyStarted = false; xyPaused = false; velWas = false;      /* the sideways hold ends with the height hold */
+     hhDisengage(&hhState);
+     if (fault) hhFault = true;
+     DEBUG_SET(DEBUG_DF_HOLD, 0, 0); DEBUG_SET(DEBUG_DF_HOLD, 1, 0); DEBUG_SET(DEBUG_DF_HOLD, 2, -32768); DEBUG_SET(DEBUG_DF_HOLD, 3, -32768);   /* v4.7.4R: hold ended */
+@@ -282,22 +288,33 @@
+     }
+     hhLastMode = hhState.mode;
+     const bool velOk = kinematicEstimatorGetBodyVelocity(&fwd, &rgt);        /* read-only getter */
+-    bool aidShown = false;
++    bool aidShown = false, velShown = false; float vrefF = 0.0f, vrefR = 0.0f;
++    if (modeUs >= HH_US_VEL_LO && modeUs < HH_US_VEL_HI && rxIsReceivingSignal() && !FLIGHT_MODE(FAILSAFE_MODE)) {     /* v4.9 velocity mode (EXPLORE) */
++        const float cf = rcData[HH_RC_VELF_CH], cr = rcData[HH_RC_VELR_CH];
++        if (cf >= 1000.0f && cf <= 2000.0f && cr >= 1000.0f && cr <= 2000.0f) { vrefF = (cf - 1500.0f) * 0.001f; vrefR = (cr - 1500.0f) * 0.001f; }
++    }
++    const bool velCmd = fabsf(vrefF) >= HH_VEL_MIN_CMD || fabsf(vrefR) >= HH_VEL_MIN_CMD;
+     if (!xyPaused && velOk && hhState.active) {
+         /* v4.7 ST: the RC sticks (rcCommand +-500: roll right +, pitch forward +) and the PC's position aid while fresh (v4.7.2: from RC channels or MSP) */
+         hhReadRcAid(currentTimeUs);
+         const bool aidFresh = aidValid && aidUs && cmpTimeUs(currentTimeUs, aidUs) < HH_AID_MAX_AGE_US;
+         aidShown = aidFresh;
+-        xyUpdateST(&xyState, &xyParams, dtc, fwd, rgt, hhCorrectHeight(zr), hhState.mode == HH_MODE_HOLD, rcCommand[PITCH] / 500.0f, rcCommand[ROLL] / 500.0f,
+-                   aidFresh, aidFwd, aidRight, &rollDeg, &pitchDeg);
++        if (velCmd && hhState.mode == HH_MODE_HOLD) {                          /* v4.9: track the commanded speed, no position term */
++            xyUpdateVel(&xyState, &xyParams, dtc, fwd, rgt, hhCorrectHeight(zr), vrefF, vrefR, &rollDeg, &pitchDeg);
++            velWas = true; velShown = true; aidShown = false;
++        } else {
++            if (velWas) { xyBrakeThenHold(&xyState); velWas = false; }       /* the command ended: damp the speed, then hold where it stopped */
++            xyUpdateST(&xyState, &xyParams, dtc, fwd, rgt, hhCorrectHeight(zr), hhState.mode == HH_MODE_HOLD, rcCommand[PITCH] / 500.0f, rcCommand[ROLL] / 500.0f,
++                       aidFresh, aidFwd, aidRight, &rollDeg, &pitchDeg);
++        }
+     }
+     xyHoldAngle[0] = rollDeg; xyHoldAngle[1] = pitchDeg;
+     /* v4.7.4R debug_mode DF_HOLD (blackbox debug[0..3], once per hold update, ~50 Hz): the EKF body velocity the sideways loop works with and the VO aid it was given,
+      * so POS HOLD and the aid's arrival can be judged from the FC log alone. -32768 = no fresh aid (not sent, older than HH_AID_MAX_AGE_US, ALT HOLD, or not in the hold). */
+     DEBUG_SET(DEBUG_DF_HOLD, 0, velOk ? (int16_t)constrainf(lrintf(fwd * 1000.0f), -32767.0f, 32767.0f) : 0);
+     DEBUG_SET(DEBUG_DF_HOLD, 1, velOk ? (int16_t)constrainf(lrintf(rgt * 1000.0f), -32767.0f, 32767.0f) : 0);
+-    DEBUG_SET(DEBUG_DF_HOLD, 2, aidShown ? (int16_t)constrainf(lrintf(aidFwd * 1000.0f), -32767.0f, 32767.0f) : -32768);
+-    DEBUG_SET(DEBUG_DF_HOLD, 3, aidShown ? (int16_t)constrainf(lrintf(aidRight * 1000.0f), -32767.0f, 32767.0f) : -32768);
++    DEBUG_SET(DEBUG_DF_HOLD, 2, velShown ? (int16_t)constrainf(lrintf(vrefF * 1000.0f), -32767.0f, 32767.0f) : (aidShown ? (int16_t)constrainf(lrintf(aidFwd * 1000.0f), -32767.0f, 32767.0f) : -32768));      /* v4.9: in velocity mode = the commanded forward speed mm/s */
++    DEBUG_SET(DEBUG_DF_HOLD, 3, velShown ? (int16_t)constrainf(lrintf(vrefR * 1000.0f), -32767.0f, 32767.0f) : (aidShown ? (int16_t)constrainf(lrintf(aidRight * 1000.0f), -32767.0f, 32767.0f) : -32768));   /* v4.9: ... right speed */
+ }
+ 
+ #endif
+--- /home/htic/Music/DroneForge/firmware/fc_matek_h743/builds/2026-11-27_fc-hybrid-v4.8.4_BUILT_NOT-FLASHED/src/xy_hold_core.c	2026-11-27 16:48:31.815919304 +0530
++++ src/xy_hold_core.c	2026-11-30 12:56:55.451772347 +0530
+@@ -10,7 +10,7 @@
+     p->test_deg = 2.5f; p->test_s = 0.8f; p->test_min_dv = 0.08f; p->calm_speed = 0.50f; p->calm_s = 0.5f;
+     p->runaway_speed = 1.0f; p->runaway_s = 1.0f; p->runaway_pos = 2.5f;
+     p->skip_test = 1.0f;
+-    p->stick_db = 2.0f; p->brake_speed = 0.15f; p->brake_s = 0.2f; p->aid_max_m = 3.0f; p->climb_trim = 3.0f; p->climb_aid = 1.0f;      /* stick_db 2.0 = stick-through can never trigger (the stick is +-1.0), as v4.6-rev1. v4.7.4R: climb_trim 3 deg/m = the level trim is learned from the drift speed during the take-off climb (v4.7.3R: 0), so POS HOLD starts with the level error compensated. The VO aid (aid_max_m) is kept */
++    p->stick_db = 2.0f; p->brake_speed = 0.15f; p->brake_s = 0.2f; p->aid_max_m = 3.0f; p->climb_trim = 3.0f; p->climb_aid = 1.0f; p->vel_max = 0.30f; p->vel_ki = 1.0f;      /* stick_db 2.0 = stick-through can never trigger (the stick is +-1.0), as v4.6-rev1. v4.7.4R: climb_trim 3 deg/m = the level trim is learned from the drift speed during the take-off climb (v4.7.3R: 0), so POS HOLD starts with the level error compensated. The VO aid (aid_max_m) is kept */
+ }
+ 
+ void xyStart(xyState_t *s) { memset(s, 0, sizeof(*s)); s->active = true; }
+@@ -118,4 +118,33 @@
+     }
+     s->out[0] = out[1]; s->out[1] = out[0];
+     *pitch_deg = out[0]; *roll_deg = out[1];
++}
++
++void xyUpdateVel(xyState_t *s, const xyParams_t *p, float dt, float forward, float right, float z, float vref_f, float vref_r, float *roll_deg, float *pitch_deg)
++{
++    *roll_deg = 0.0f; *pitch_deg = 0.0f;
++    if (!s->active || s->disabled || z < p->min_z) { s->out[0] = s->out[1] = 0.0f; return; }
++    s->stick_on = false; s->braking = false; s->t_brake = 0.0f; s->aid_used = false;
++    s->p[0] = s->p[1] = 0.0f;                                         /* no position term: the command's end point is the next hold point */
++    const float vm = p->vel_max > 0.0f ? p->vel_max : 0.30f;
++    const float vr[2] = { clampf_(vref_f, -vm, vm), clampf_(vref_r, -vm, vm) };
++    const float v[2] = { forward, right };
++    const float spd = sqrtf(forward * forward + right * right);
++    s->t_run = spd > p->runaway_speed ? s->t_run + dt : (s->t_run > dt ? s->t_run - dt : 0.0f);
++    if (s->t_run > p->runaway_s) { s->disabled = true; s->out[0] = s->out[1] = 0.0f; return; }
++    if (p->ki > 1e-6f && p->vel_ki > 0.0f) {                       /* the speed-error integral lives in s->i (deg = ki * i): it learns the level trim, and is kept after the command ends */
++        const float lim = p->max_deg / p->ki;
++        for (int ax = 0; ax < 2; ax++) {
++            const float e = v[ax] - vr[ax];
++            if (!s->axis_off[ax] && fabsf(e) < 0.20f) s->i[ax] = clampf_(s->i[ax] + e * dt * (p->vel_ki / p->ki), -lim, lim);
++        }
++    }
++    float out[2] = { 0.0f, 0.0f };
++    for (int ax = 0; ax < 2; ax++) {
++        if (s->axis_off[ax]) continue;
++        const float sg = s->sign[ax] != 0.0f ? s->sign[ax] : 1.0f;     /* nominal signs until the (normally skipped) self-test has run */
++        out[ax] = clampf_(-sg * (p->kv * (v[ax] - vr[ax]) + p->ki * s->i[ax]), -p->max_deg, p->max_deg);
++    }
++    s->out[0] = out[1]; s->out[1] = out[0];
++    *pitch_deg = out[0]; *roll_deg = out[1];
+ }
+--- /home/htic/Music/DroneForge/firmware/fc_matek_h743/builds/2026-11-27_fc-hybrid-v4.8.4_BUILT_NOT-FLASHED/src/xy_hold_core.h	2026-11-27 16:48:31.815943538 +0530
++++ src/xy_hold_core.h	2026-11-30 12:56:55.454328229 +0530
+@@ -26,6 +26,8 @@
+     float climb_trim;               /* 3.0 deg/m: during the take-off climb (no position hold yet) the level trim is learned from the drift speed: trim += climb_trim * speed * dt,
+                                        so the hold starts with the level error already compensated (v4.6-rev1: the first ~0.4 m of drift after the hand-over came from it) */                /* v4.5 rev2: > 0.5 = no sign self-test, the nominal sign is used from the start. The test leans the drone 2.5 deg on both axes for 0.8 s (a visible move forward and right at take-off) and the nominal sign has been confirmed on the real drone in many flights; the runaway guard still switches the loop off if it were wrong */
+     float climb_aid;                /* v4.8: 1 = the PC position aid (VO, key frame set ON THE GROUND) also acts during the take-off climb (position term kp * aid), not only in the hold */
++    float vel_max;                  /* v4.9: 0.30 m/s, the largest commanded speed the velocity mode accepts (the GCS caps it lower) */
++    float vel_ki;                   /* v4.9: 1.0 deg per metre of integrated speed error: removes a constant level error / sensor scale error in the velocity mode (gated: only for speed errors below 0.20 m/s) */
+ } xyParams_t;
+ 
+ typedef struct {
+@@ -56,3 +58,7 @@
+  * in its own axes, metres: forward, right; from the PC's visual odometry). xyUpdate() = this with centred sticks and no aid. */
+ void xyUpdateST(xyState_t *s, const xyParams_t *p, float dt, float forward, float right, float z, bool hold, float stick_pitch, float stick_roll,
+                 bool aid_valid, float aid_fwd, float aid_right, float *roll_deg, float *pitch_deg);
++/* v4.9 VELOCITY MODE (EXPLORE): the PC commands a speed (vref_f forward, vref_r right, m/s, clamped to vel_max) and the loop tracks it with the same speed estimate and gain kv:
++ * tilt = -(kv * (speed - vref) + ki * integral). No position term: the displacement is held at zero so that the point where the command ends becomes the new hold point.
++ * When the command ends the caller calls xyBrakeThenHold() and uses xyUpdateST() again. Same runaway guard and tilt limit (max_deg) as the hold. */
++void xyUpdateVel(xyState_t *s, const xyParams_t *p, float dt, float forward, float right, float z, float vref_f, float vref_r, float *roll_deg, float *pitch_deg);
