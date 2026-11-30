@@ -76,3 +76,15 @@ class TestExploreGate(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTwoSenders(unittest.TestCase):
+    def test_two_live_senders_mean_zero_command(self):
+        s = SteerLink(port=0)
+        s.feed(json.dumps({"vf": 0.15, "vr": 0.0}).encode(), now=1.0, src=("127.0.0.1", 5001))
+        self.assertEqual(s.senders(1.0), 1); self.assertFalse(s.conflict(1.0)); self.assertIsNotNone(s.latest_vel(1.05))
+        s.feed(json.dumps({"roll": 0.0, "pitch": 0.0, "yaw": 0.0}).encode(), now=1.1, src=("127.0.0.1", 5002))      # a second program (a forgotten explorer's heartbeat)
+        self.assertEqual(s.senders(1.1), 2); self.assertTrue(s.conflict(1.1))
+        self.assertIsNone(s.latest(1.1)); self.assertIsNone(s.latest_vel(1.1))                                         # neither is believed
+        s.feed(json.dumps({"vf": 0.15, "vr": 0.0}).encode(), now=2.5, src=("127.0.0.1", 5001))                          # the other one has been silent > 1 s: normal again
+        self.assertEqual(s.senders(2.5), 1); self.assertIsNotNone(s.latest_vel(2.5))

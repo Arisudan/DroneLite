@@ -67,6 +67,7 @@ class HoverAutonomy:
         self._t_arm: Optional[float] = None
         self.steer = SteerLink()                 # EXPLORE: stick wishes from the PC autonomy (nimbus_core/steering.py); the listener starts on the first EXPLORE
         self.explore = False
+        self._steer_conflict = False
         self.explore_velocity = os.environ.get("DF_EXPLORE_VELOCITY", "1") != "0"      # v4.9 FC velocity mode (CH11 1700 us, CH12/CH16 = speed). An older FC just holds the position then. DF_EXPLORE_VELOCITY=0 = the old raw tilt sticks (ALT HOLD)
         self.explore_pending = False             # EXPLORE pressed during take-off: starts by itself the moment the FC holds the height (2026-11-25)
         core.bus.subscribe(T.TELEMETRY, self._on_telemetry)
@@ -403,6 +404,10 @@ class HoverAutonomy:
                     self._explore_off(f"the explorer stopped: {why}"); self.message = f"explore stopped ({why}): holding. EXPLORE = search again, or LAND"
                 else:
                     st = self.steer.latest()
+                    if self.steer.conflict():                           # two programs are sending steering at once (e.g. a forgotten explorer + a test tool): zero command, say so
+                        if not self._steer_conflict: self._steer_conflict = True; self.core.event("AUTONOMY STEERING CONFLICT: more than one program sends steering to the GCS; speed command = 0 until only one is left (check: pgrep -af 'real_explore|house_explore|steer_test')")
+                        self.message = "STEERING CONFLICT: two programs send steering: holding position"
+                    else: self._steer_conflict = False
                     if self.explore_velocity:                           # v4.9: the explorer's wish is a SPEED (CH12 forward / CH16 right), the FC tracks it with its optical-flow loop; stale or absent = 0 = the FC brakes and holds
                         sv = self.steer.latest_vel()
                         vf, vr, yw = sv if sv is not None else (0.0, 0.0, 0.0)
