@@ -161,3 +161,7 @@ CH11 1600-1800 us = POS HOLD + velocity commands: CH12 forward / CH16 right spee
 ## 6i (2026-11-30 14:41) flow/EKF scale with tape marks 0.5 m: EKF x0.88 forward, x1.20 right (sign OK) -> about 1.0, +-20 %
 - The first bench (x0.44 / x0.54) was the hand moving ~0.25 m, not an error of the drone. Raw flow x range reads 0.42-0.63 m per 0.5 m move = scale ~1.0-1.1, so the sensor units and the conversion are right and the EKF does not damp it.
 - The raw flow telemetry axes are the SENSOR's: its "right" = the drone's forward, its "forward" = the drone's right (the FC aligns them). ekf_bench_live.py now pairs them that way. No firmware change needed for the speed scale: v4.9 speed commands are about true speed (+-20 %).
+
+## 6j (2026-11-30 14:50) v4.9 rebuilt with the telemetry flow in the drone's axes (owner's go-ahead)
+- crsf.c: 0xD3 and 0xD6 now send flow_x = sensor Y (forward), flow_y = sensor X (right). EKF / hold / aid untouched. Build stamp Nov 30 2026 14:50, NOT flashed. Details in the v4.9 README.
+- With v4.8.x flashed the PC raw flow stays swapped (mapper odometry, PC hover filter, sensor tab). After flashing v4.9 re-check the map on a straight forward move; `ekf_bench_live.py --guided --flow-drone-axes`.

@@ -132,3 +132,45 @@
 + * tilt = -(kv * (speed - vref) + ki * integral). No position term: the displacement is held at zero so that the point where the command ends becomes the new hold point.
 + * When the command ends the caller calls xyBrakeThenHold() and uses xyUpdateST() again. Same runaway guard and tilt limit (max_deg) as the hold. */
 +void xyUpdateVel(xyState_t *s, const xyParams_t *p, float dt, float forward, float right, float z, float vref_f, float vref_r, float *roll_deg, float *pitch_deg);
+--- /home/htic/.claude/jobs/195251cc/tmp/crsf.pre_flowswap.c	2026-11-30 14:49:28.415931880 +0530
++++ src/crsf.c	2026-11-30 14:50:16.245702798 +0530
+@@ -865,6 +865,19 @@
+ }
+ #endif
+ 
++/* v4.9: the flow in the telemetry is sent in the DRONE's axes (flow_x = forward, flow_y = right). The sensor's own axes are swapped (bench 2026-11-30: slide forward -> sensor Y,
++ * slide right -> sensor X, both +): the PC reads flow_x as forward. The EKF, the hold and the aid are NOT touched: they keep using opticalflow.velX/velY as before. */
++#ifndef NIMBUS_TELEM_FLOW_DRONE_AXES
++#define NIMBUS_TELEM_FLOW_DRONE_AXES 1
++#endif
++#if NIMBUS_TELEM_FLOW_DRONE_AXES
++#define CRSF_TELEM_FLOW_FWD()   opticalflowGetLatestVelY()
++#define CRSF_TELEM_FLOW_RIGHT() opticalflowGetLatestVelX()
++#else
++#define CRSF_TELEM_FLOW_FWD()   opticalflowGetLatestVelX()
++#define CRSF_TELEM_FLOW_RIGHT() opticalflowGetLatestVelY()
++#endif
++
+ #ifdef USE_RANGEFINDER_OPTFLOW_MTF
+ // pack opticalflow rangefinder data
+ static void crsfFrameOpticalflowRangefinder(sbuf_t *dst) {
+@@ -885,8 +898,8 @@
+   sbufWriteU8(dst, distStrength);
+   sbufWriteU8(dst, distPrecision);
+ 
+-  const int16_t velX = opticalflowGetLatestVelX();
+-  const int16_t velY = opticalflowGetLatestVelY();
++  const int16_t velX = CRSF_TELEM_FLOW_FWD();
++  const int16_t velY = CRSF_TELEM_FLOW_RIGHT();
+   const uint8_t flowQuality = opticalflowGetLatestFlowQuality();
+   const uint8_t flowStatus = opticalflowGetLatestFlowStatus();
+ 
+@@ -915,7 +928,7 @@
+   /* horizontal speed in the DRONE's axes (forward, right), from the EKF: no yaw convention needed on the PC (0xD4 keeps the world-frame values) */
+   float velFwd = state->velX, velRight = state->velY;
+   if (!kinematicEstimatorGetBodyVelocity(&velFwd, &velRight)) { velFwd = state->velX; velRight = state->velY; }
+-  const uint8_t n = crsfStatePack(data, distRaw, opticalflowGetLatestVelX(), opticalflowGetLatestVelY(), opticalflowGetLatestFlowQuality(), ekfValid,
++  const uint8_t n = crsfStatePack(data, distRaw, CRSF_TELEM_FLOW_FWD(), CRSF_TELEM_FLOW_RIGHT(), opticalflowGetLatestFlowQuality(), ekfValid,
+                                   opticalflowGetLatestFlowStatus(), holdBits, crsfMetersPerSecondToMillimetersPerSecond(velFwd),
+                                   crsfMetersPerSecondToMillimetersPerSecond(velRight), crsfMetersPerSecondToMillimetersPerSecond(state->velZ),
+                                   decidegrees2Radians10000(attitude.values.roll), decidegrees2Radians10000(attitude.values.pitch),

@@ -36,6 +36,7 @@ def word(v: float, pos: str, neg: str) -> str:
 STEPS = [("FORWARD (toward the nose)", "fwd", +1), ("BACK to the start", "fwd", -1), ("to the RIGHT (its right side)", "right", +1), ("BACK to the start", "right", -1),
          ("FORWARD again", "fwd", +1), ("BACK to the start", "fwd", -1), ("to the RIGHT again", "right", +1), ("BACK to the start", "right", -1)]
 WINDOW_S, TRUE_M = 6.0, 0.5
+DRONE_AXES_FLOW = False        # True for firmware v4.9+ (telemetry flow already in the drone's axes); v4.8.x sends the sensor's axes (forward = drone right)
 
 
 def guided(core, sleep=time.sleep, ask=input) -> int:
@@ -56,7 +57,7 @@ def guided(core, sleep=time.sleep, ask=input) -> int:
                 if last_raw is not None: rx += op["velocity_forward"] * (now - last_raw); ry += op["velocity_right"] * (now - last_raw)
                 last_raw = now
         d = dx if axis == "fwd" else dy; off = dy if axis == "fwd" else dx
-        raw[axis].append((ry if axis == "fwd" else rx) * sgn)       # the raw flow axes are the sensor's: its "right" = the drone's forward and its "forward" = the drone's right (bench 2026-11-30 14:41; the FC aligns them in opticalflowAlign)
+        raw[axis].append(((rx if axis == "fwd" else ry) if DRONE_AXES_FLOW else (ry if axis == "fwd" else rx)) * sgn)       # the raw flow axes are the sensor's: its "right" = the drone's forward and its "forward" = the drone's right (bench 2026-11-30 14:41; the FC aligns them in opticalflowAlign)
         res[axis].append(d * sgn)                                              # positive = the EKF agrees with the direction you were told
         print(f"  EKF measured: forward {dx:+.2f} m, right {dy:+.2f} m   -> {'AGREES' if d * sgn > 0.15 else 'OPPOSITE' if d * sgn < -0.15 else 'unclear'} (expected {axis} {sgn:+d}, other axis {off:+.2f}); raw flow alone, drone axes: forward {ry:+.2f} m, right {rx:+.2f} m\n")
     print("=== VERDICT ===")
@@ -73,8 +74,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port"); ap.add_argument("--sim", action="store_true", help="self-test on the simulator")
     ap.add_argument("--seconds", type=float, default=0.0, help="stop after this long (0 = until Ctrl+C)")
+    ap.add_argument("--flow-drone-axes", action="store_true", help="firmware v4.9+: the telemetry flow is already forward/right (v4.8.x: the sensor axes, forward <-> right)")
     ap.add_argument("--guided", action="store_true", help="the script tells you each move (forward / back / right / left, 0.5 m) and prints the verdict for the EKF sign and scale")
     a = ap.parse_args()
+    global DRONE_AXES_FLOW; DRONE_AXES_FLOW = a.flow_drone_axes
     core = NimbusCore()
     if a.sim:
         core.connect_sim()

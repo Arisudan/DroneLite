@@ -15,3 +15,10 @@ TESTS (tools_scripts/fc_hold_sim/xy_vel_bench.py + test_v49.py, 4 pass; noisy fl
    a 0.50 command is clamped (peak 0.31). With a 1 deg level error and 30 s of hold before the command: forward 0.202, uncommanded right 0.026 m/s.
 NOT VERIFIED: never flown. The PC side is a separate step (GCS mapping to CH11/CH12/CH16, the explorer, the simulator model). The flow speed estimate has an unexplained scale (the 11-26 bench measured 0.5-1.0 of the true distance): speeds may be off by that factor until checked.
 FIRST FLIGHT (when the PC side exists): POS HOLD at 0.5 m, a 0.15 m/s forward command for 3 s, then stop; compare the logged speed (debug[0..3]) with the command; then right, back, left; SAFE (Esc) within reach.
+
+ADDED 2026-11-30 14:50 (rebuilt, stamp Nov 30 2026 14:50): TELEMETRY FLOW IN THE DRONE'S AXES (telemetry/crsf.c, macro NIMBUS_TELEM_FLOW_DRONE_AXES = 1).
+   Bench 2026-11-30: the MTF flow axes are swapped against the drone (slide forward -> sensor Y, slide right -> sensor X, both +; corr +0.68 / +0.71 in docs/flights/2026-11-30_144121_real-fc.csv).
+   v4.8.x sent them as they come, the PC read flow_x as forward -> the real-drone mapper's Kalman (o4_map_node) and the PC hover flow filter had forward/right exchanged.
+   v4.9 sends flow_x = forward (sensor Y), flow_y = right (sensor X) in BOTH telemetry frames (0xD3 and 0xD6). Only the telemetry changed: the EKF, the hold, the VO aid and the velocity mode use opticalflow.velX/velY exactly as before.
+   PC: nothing to change for v4.9. With v4.8.x flashed the raw flow on the PC stays swapped. `ekf_bench_live.py --guided --flow-drone-axes` pairs the raw flow correctly for v4.9.
+   Check after flashing: guided bench with --flow-drone-axes: raw flow alone should give scale ~1 on the SAME axis as the EKF (forward move -> raw forward +), and the map should follow a straight forward move.
