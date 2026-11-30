@@ -195,3 +195,9 @@ Why: roam.py control="lqr" outputs TILT-ANGLE sticks from a PC lateral LQR (tune
 - Response: first +0.15 m/s step gave an EKF peak of +0.63 m/s; before the first step with no command the speed swung +-0.3-0.5 m/s (no VO aid present then); range dipped to 0.17-0.28 m; hold-flight speed rms 0.16-0.21 m/s (earlier hover 0.12). Cause NOT established.
 - New: SteerLink counts sources (`senders()`, `conflict()`); two live senders = zero command + event "STEERING CONFLICT"; hold CSV column `steer_senders` (last column). Tests added.
 - Rule until explained: no explorer and no further velocity steps; next flight = baseline hover 40 s without EXPLORE, then (one sender only, steer_senders = 1) the steer test.
+
+## 6p (2026-11-30 17:10) checkup on pop-os: the explorer WAS running
+- pop-os: `./map.sh status` = 6 mapping processes; real_explore.py (PID 42611) started 16:34:34, i.e. ~20 s before the 3rd GCS session; its log shows it roamed during flight 3 (scan 295/360, goals around (0.6,-2.9), (-1.6,-1.8), (2.6,-5.1)), so the steer_test steps were mixed with real explorer commands. Flights 1-2 (16:25-16:28) predate that process; their explorer's log was overwritten by the restart (map.sh start truncates real_explore.log) - cannot be proven, but steer_hz 20 + random commands say a sender was running.
+- Cleaned: `./map.sh stop`, `./sim.sh stop` -> 0 processes. The velocity loop itself is still NOT judged (the first real test was contaminated).
+- steer_test.py now refuses to start while real_explore.py / house_explore.py runs (`--force` overrides); matches only `python3 .../real_explore.py` command lines.
+- Odd numbers in the explorer log to look at later: "v 1.18 m/s" at one point, goal flipping between (2.6,-5.1) and (-1.6,-1.8).

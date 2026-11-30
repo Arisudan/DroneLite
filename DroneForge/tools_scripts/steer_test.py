@@ -11,8 +11,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import socket
+import subprocess
 import time
+
+OTHER_SENDERS = r"^\S*python3 \S*(real_explore|house_explore)\.py"       # programs that also send steering to the GCS (the GCS refuses two senders: zero command)
 
 
 def parse_plan(text: str):
@@ -59,12 +63,23 @@ def run(plan, port: int = 5766, rate_hz: float = 20.0, sleep=time.sleep, clock=t
     return {"packets": seq, "explore": explore_seen}
 
 
+def other_senders() -> list:
+    """PIDs of explorers that would send steering at the same time (2026-11-30: a forgotten real_explore.py made the first real velocity test meaningless)."""
+    try: out = subprocess.run(["pgrep", "-f", OTHER_SENDERS], capture_output=True, text=True, timeout=5).stdout.split()
+    except (OSError, subprocess.SubprocessError): return []
+    return [p for p in out if p.isdigit() and int(p) != os.getpid()]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--speed", type=float, default=0.15); ap.add_argument("--step-s", type=float, default=3.0)
     ap.add_argument("--plan"); ap.add_argument("--port", type=int, default=5766)
+    ap.add_argument("--force", action="store_true", help="start even if an explorer process is running (the GCS then sees two senders and holds still)")
     a = ap.parse_args()
     if not 0.0 < a.speed <= 0.25: print("speed must be 0 < speed <= 0.25 m/s"); return 1
+    others = other_senders()
+    if others and not a.force:
+        print(f"STOP: another program is sending steering (pid {', '.join(others)}: real_explore.py / house_explore.py). Stop it first: ./map.sh stop ; ./sim.sh stop   (or --force)"); return 3
     plan = parse_plan(a.plan) if a.plan else default_plan(a.speed, a.step_s)
     r = run(plan, a.port)
     print(f"sent {r['packets']} packets; GCS said EXPLORE = {r['explore']} (None = no answer: is the GCS running?)")
