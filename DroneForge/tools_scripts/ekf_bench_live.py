@@ -59,7 +59,7 @@ def guided(core, sleep=time.sleep, ask=input) -> int:
         d = dx if axis == "fwd" else dy; off = dy if axis == "fwd" else dx
         raw[axis].append(((rx if axis == "fwd" else ry) if DRONE_AXES_FLOW else (ry if axis == "fwd" else rx)) * sgn)       # the raw flow axes are the sensor's: its "right" = the drone's forward and its "forward" = the drone's right (bench 2026-11-30 14:41; the FC aligns them in opticalflowAlign)
         res[axis].append(d * sgn)                                              # positive = the EKF agrees with the direction you were told
-        print(f"  EKF measured: forward {dx:+.2f} m, right {dy:+.2f} m   -> {'AGREES' if d * sgn > 0.15 else 'OPPOSITE' if d * sgn < -0.15 else 'unclear'} (expected {axis} {sgn:+d}, other axis {off:+.2f}); raw flow alone, drone axes: forward {ry:+.2f} m, right {rx:+.2f} m\n")
+        print(f"  EKF measured: forward {dx:+.2f} m, right {dy:+.2f} m   -> {'AGREES' if d * sgn > 0.15 else 'OPPOSITE' if d * sgn < -0.15 else 'unclear'} (expected {axis} {sgn:+d}, other axis {off:+.2f}); raw flow alone, drone axes: forward {(rx if DRONE_AXES_FLOW else ry):+.2f} m, right {(ry if DRONE_AXES_FLOW else rx):+.2f} m\n")
     print("=== VERDICT ===")
     for axis, label in (("fwd", "forward"), ("right", "right")):
         v = res[axis]; m = sum(v) / len(v) if v else 0.0

@@ -165,3 +165,8 @@ CH11 1600-1800 us = POS HOLD + velocity commands: CH12 forward / CH16 right spee
 ## 6j (2026-11-30 14:50) v4.9 rebuilt with the telemetry flow in the drone's axes (owner's go-ahead)
 - crsf.c: 0xD3 and 0xD6 now send flow_x = sensor Y (forward), flow_y = sensor X (right). EKF / hold / aid untouched. Build stamp Nov 30 2026 14:50, NOT flashed. Details in the v4.9 README.
 - With v4.8.x flashed the PC raw flow stays swapped (mapper odometry, PC hover filter, sensor tab). After flashing v4.9 re-check the map on a straight forward move; `ekf_bench_live.py --guided --flow-drone-axes`.
+
+## 6k (2026-11-30 15:03) v4.9 FLASHED (owner), bench with --flow-drone-axes: telemetry flow now in the drone's axes
+- Raw flow (drone axes, no EKF): forward moves read forward ~+0.46 (x0.81 mean), right moves read right (x1.07 mean); cross axis of the raw flow 0.0-0.15 m. The flow-axis fix works on the real FC.
+- EKF in the same run: forward x0.79 (one unclear move), right x1.30, cross-axis leak 0.2-0.3 m on several moves (back moves read -0.96 / -0.77 for 0.5 m): by hand the EKF is noisier than the raw flow. The earlier 14:41 run (v4.8.4) gave x0.88 / x1.20.
+- The per-step "raw flow alone" line of this run was printed with the v4.8 axis labels (forward/right exchanged) when --flow-drone-axes was set; fixed in ekf_bench_live.py (the VERDICT lines were right).
