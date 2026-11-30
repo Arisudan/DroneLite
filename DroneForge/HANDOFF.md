@@ -144,3 +144,12 @@ Measured plant gain 11.6 vs 27 assumed; EKF z sat +3.7 cm above the range; hand-
 
 ## 6f (2026-11-30) firmware v4.9-velocity BUILT, NOT FLASHED: FC velocity mode for EXPLORE
 CH11 1600-1800 us = POS HOLD + velocity commands: CH12 forward / CH16 right speed, 1500 us = 0, 1 us = 1 mm/s, FC cap 0.30 m/s; command end = brake then hold; debug[2..3] = the command. xyUpdateVel in xy_hold_core.c. Sim bench: 0.20 m/s tracked within 0.03, clamp works. PC side (GCS aux8/aux12/aux7 mapping, SteerLink, sim FC model) is the NEXT step.
+
+## 6g (2026-11-30) EXPLORE velocity mode, PC side DONE (tests only; FC v4.9 still NOT flashed)
+- `nimbus_pc/mapper.py`: `MODE_VEL_TICKS` (CH11 = 1700 us), `vel_to_ticks()` (CH12/CH16, 1500 us = 0, 1 us = 1 mm/s, capped `VEL_MAX_MPS` = 0.25).
+- `nimbus_core/steering.py`: `SteerLink.latest_vel()` -> (forward m/s, right m/s, yaw stick). Packets may carry `{"vf","vr"}` (m/s); the old `{"roll","pitch"}` sticks are read as a speed wish (+-0.40 stick = +-0.25 m/s). Stale (>0.3 s) = None.
+- `nimbus_core/autonomy.py`: in EXPLORE (`explore_velocity`, default ON; `DF_EXPLORE_VELOCITY=0` = the old ALT HOLD raw sticks) it sends roll = pitch = 0, CH11 = 1700 us, CH12 = forward, CH16 = right; no/stale command = speed 0 (the FC brakes and holds). Yaw stays a stick. On a FC older than v4.9 the 1700 us mode is plain POS HOLD: the drone only holds (it will NOT explore until v4.9 is flashed).
+- `tools_scripts/steer_test.py`: manual speed steps to port 5766 (never arms; GCS must be flying in POS HOLD with EXPLORE on).
+- Sim: `fc_hold_model.py` + `simsession.py` run velocity mode when the library has `xy_update_vel` (FC_HOLD_LIB=.../libhh_v49.so; the default libhh.so is old and just holds).
+- Tests: `nimbus_core/tests/test_explore_velocity.py` (mapper, steering, tool, autonomy gate, model); `test_steering.py` keeps the legacy raw-stick path with `explore_velocity=False`.
+- Before flashing v4.9: check the flow scale on the bench (`tools_scripts/ekf_bench_live.py --guided`: "scale x" per axis; the 11-26 bench gave 0.5-1.0).

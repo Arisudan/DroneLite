@@ -15,6 +15,7 @@ PORT = 5766
 STALE_S = 0.3              # older than this: centred sticks (the FC holds the position)
 MAX_TILT_STICK = 0.40      # roll / pitch cap: 0.40 = 10.9 deg through the Nimbus angle curve
 MAX_YAW_STICK = 0.50
+VEL_MAX_MPS = 0.25         # v4.9 velocity mode: the speed cap of an explorer command (stick +-MAX_TILT_STICK maps to +-VEL_MAX_MPS)
 
 
 def _clip(v, lim: float) -> float:
@@ -32,7 +33,7 @@ class SteerLink:
 
     def __init__(self, port: int = PORT, clock=time.monotonic) -> None:
         self.port = port; self.clock = clock
-        self._lock = threading.Lock(); self._last = None; self._t = None; self.done = False; self.packets = 0; self._times: list = []
+        self._lock = threading.Lock(); self._last = None; self._vel = None; self._t = None; self.done = False; self.packets = 0; self._times: list = []
         self._sock: Optional[socket.socket] = None; self._thread: Optional[threading.Thread] = None; self._stop = threading.Event()
         self.error = ""
         self.done_reason = ""
@@ -57,7 +58,7 @@ class SteerLink:
             self._sock.close()
         self._sock = self._thread = None
         with self._lock:
-            self._last = self._t = None; self.done = False
+            self._last = self._vel = self._t = None; self.done = False
 
     @property
     def running(self) -> bool:
@@ -74,8 +75,12 @@ class SteerLink:
         now = self.clock() if now is None else now
         with self._lock:
             if d.get("done"):
-                self.done = True; self.done_reason = str(d.get("reason", ""))[:80]; self._last = None; self._t = None; return True
+                self.done = True; self.done_reason = str(d.get("reason", ""))[:80]; self._last = None; self._vel = None; self._t = None; return True
             self._last = (_clip(d.get("roll", 0.0), MAX_TILT_STICK), _clip(d.get("pitch", 0.0), MAX_TILT_STICK), _clip(d.get("yaw", 0.0), MAX_YAW_STICK))
+            if "vf" in d or "vr" in d:                                            # an explicit speed command (m/s): forward, right
+                self._vel = (_clip(d.get("vf", 0.0), VEL_MAX_MPS), _clip(d.get("vr", 0.0), VEL_MAX_MPS))
+            else:                                                                  # the tilt sticks of the old protocol, read as a speed wish
+                self._vel = (self._last[1] / MAX_TILT_STICK * VEL_MAX_MPS, self._last[0] / MAX_TILT_STICK * VEL_MAX_MPS)
             self._t = now; self.packets += 1; self._times = [t for t in self._times if now - t < 1.0] + [now]
         return True
 
@@ -99,6 +104,14 @@ class SteerLink:
             if self._last is None or self._t is None or now - self._t > STALE_S:
                 return None
             return self._last
+
+    def latest_vel(self, now: Optional[float] = None):
+        """(forward m/s, right m/s, yaw stick) or None when stale/absent. Speeds are capped at VEL_MAX_MPS."""
+        now = self.clock() if now is None else now
+        with self._lock:
+            if self._last is None or self._vel is None or self._t is None or now - self._t > STALE_S:
+                return None
+            return (self._vel[0], self._vel[1], self._last[2])
 
     def rate_hz(self, now: Optional[float] = None) -> float:
         now = self.clock() if now is None else now

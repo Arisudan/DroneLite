@@ -51,7 +51,7 @@ class TestExploreGate(unittest.TestCase):
         st = dataclasses.replace(au.settings, hover_height=0.5, ceiling_m=0.8, thr_hover0=0.66, thr_max=0.85, measured=True, batt_ref_v=13.8, profile="fc")
         self.assertTrue(d.apply_settings(st, persist=False).ok)
         core.connect_sim(params=dataclasses.replace(S.plant_params(st), hover_thr=0.72))
-        au.steer = SteerLink(port=0)
+        au.steer = SteerLink(port=0); au.explore_velocity = False           # this test covers the old raw-stick EXPLORE; the velocity mode is in test_explore_velocity.py
         try:
             self._wait(core, d, lambda: d.preflight_input().get("range_m") is not None and (d.preflight_input().get("link_lq") or 0) > 0, 20, "telemetry")
             for _ in range(400): core.tick(); time.sleep(0.01)

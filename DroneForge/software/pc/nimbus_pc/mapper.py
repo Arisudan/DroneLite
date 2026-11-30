@@ -61,3 +61,13 @@ def us_to_ticks(us: float) -> int:
 
 def aid_to_ticks(m: float) -> int:
     return us_to_ticks(1500.0 + 1000.0 * max(-AID_MAX_M, min(AID_MAX_M, m)))
+
+
+# v4.9 EXPLORE velocity mode: CH11 = 1700 us (1600..1800 us) = POS HOLD + velocity commands; CH12 = forward speed, CH16 = right speed (1500 us = 0, 1 us = 1 mm/s). The FC caps at 0.30 m/s;
+# the GCS caps lower (VEL_MAX_MPS). No command (both near 0) = the FC brakes and holds. An FC older than v4.9 reads 1700 us as POS HOLD and ignores CH12/CH16 = it just holds.
+MODE_VEL_TICKS = us_to_ticks(1700.0)
+VEL_MAX_MPS = 0.25
+
+
+def vel_to_ticks(v: float) -> int:
+    return us_to_ticks(1500.0 + 1000.0 * max(-VEL_MAX_MPS, min(VEL_MAX_MPS, v)))

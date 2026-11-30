@@ -103,7 +103,7 @@ class SimSession:
         roll_c, pitch_c = c.roll, c.pitch
         if self.fc_hold is not None:
             if self._n_step % 2 == 0:
-                self.fc_hold.set_mode_channel(c.aux7)
+                self.fc_hold.set_mode_channel(c.aux7); self.fc_hold.set_vel_channels(c.aux8, c.aux12)
                 self.fc_hold.xy_step(0.02, sim.vx, sim.vy, sim.z)       # the sim's world frame has yaw 0: forward = x, right = y
             lim = max(self.params.angle_limit_deg, 1.0)
             roll_c += self.fc_hold.xy_roll_deg / lim * self.params.roll_sign; pitch_c += self.fc_hold.xy_pitch_deg / lim * self.params.pitch_sign

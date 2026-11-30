@@ -7,6 +7,7 @@ comes from the topic bus, so it works the same on the live link and on the Sim s
 from __future__ import annotations
 
 import math
+import os
 import threading
 import time
 from dataclasses import replace
@@ -15,7 +16,7 @@ from typing import Optional
 from nimbus_pc.hover.controller import HoverConfig, HoverController, HoverState
 from nimbus_pc.hover.fc_hold_controller import FcHoldController
 from nimbus_pc.hover.sim import Sample
-from nimbus_pc.mapper import MODE_ALT_TICKS
+from nimbus_pc.mapper import MODE_ALT_TICKS, MODE_VEL_TICKS, vel_to_ticks
 from nimbus_pc.sender import Controls
 
 from . import settings as S
@@ -66,6 +67,7 @@ class HoverAutonomy:
         self._t_arm: Optional[float] = None
         self.steer = SteerLink()                 # EXPLORE: stick wishes from the PC autonomy (nimbus_core/steering.py); the listener starts on the first EXPLORE
         self.explore = False
+        self.explore_velocity = os.environ.get("DF_EXPLORE_VELOCITY", "1") != "0"      # v4.9 FC velocity mode (CH11 1700 us, CH12/CH16 = speed). An older FC just holds the position then. DF_EXPLORE_VELOCITY=0 = the old raw tilt sticks (ALT HOLD)
         self.explore_pending = False             # EXPLORE pressed during take-off: starts by itself the moment the FC holds the height (2026-11-25)
         core.bus.subscribe(T.TELEMETRY, self._on_telemetry)
 
@@ -401,7 +403,11 @@ class HoverAutonomy:
                     self._explore_off(f"the explorer stopped: {why}"); self.message = f"explore stopped ({why}): holding. EXPLORE = search again, or LAND"
                 else:
                     st = self.steer.latest()
-                    if st is not None:                                  # stale or absent: centred sticks + POS HOLD = the FC holds the position
+                    if self.explore_velocity:                           # v4.9: the explorer's wish is a SPEED (CH12 forward / CH16 right), the FC tracks it with its optical-flow loop; stale or absent = 0 = the FC brakes and holds
+                        sv = self.steer.latest_vel()
+                        vf, vr, yw = sv if sv is not None else (0.0, 0.0, 0.0)
+                        cmd = replace(cmd, roll=0.0, pitch=0.0, yaw=yw, aux7=MODE_VEL_TICKS, aux8=vel_to_ticks(vf), aux12=vel_to_ticks(vr))
+                    elif st is not None:                                  # stale or absent: centred sticks + POS HOLD = the FC holds the position
                         cmd = replace(cmd, roll=st[0], pitch=st[1], yaw=st[2], aux7=MODE_ALT_TICKS)      # ALT HOLD on AUX7: the FC pauses its sideways loop, the sticks are pure tilt (fc firmware v4.2+)
             if self.ctl.state == HoverState.DONE:
                 self._learn_hover_after_flight()

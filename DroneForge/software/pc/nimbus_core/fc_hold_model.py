@@ -42,7 +42,7 @@ class FcHoldModel:
         L.xy_sign.restype = ctypes.c_float
         L.hh_defaults(); L.xy_defaults(); self.L = L; self.p = L.hh_params()
         self.xy_roll_deg = 0.0; self.xy_pitch_deg = 0.0; self._xy_buf = (ctypes.c_float * 2)()
-        self.alt_only = False; self._xy_paused = False          # AUX7 flight mode (firmware v4.2): ALT HOLD pauses the sideways loop
+        self.alt_only = False; self._xy_paused = False; self.vel_mode = False; self.vref_f = self.vref_r = 0.0; self._vel_was = False          # AUX7 flight mode (firmware v4.2): ALT HOLD pauses the sideways loop
         self.set(thr_max=thr_max, **params)
         self.active = False; self.fault = False; self.latch = False; self.ground_n = 0; self.ground = 0.0; self.out = 0.0
 
@@ -57,6 +57,14 @@ class FcHoldModel:
     def set_mode_channel(self, aux7: int) -> None:
         """The firmware's rule: 1100..1399 us on AUX7 = ALT HOLD, anything else (minimum, idle 1500 us, no signal) = POS HOLD."""
         self.alt_only = 1100 <= _us(aux7) < 1400
+        self.vel_mode = 1600 <= _us(aux7) <= 1800                  # v4.9: POS HOLD + velocity commands on CH12 / CH16
+
+    def set_vel_channels(self, aux8: int, aux12: int) -> None:
+        """v4.9 CH12 = forward, CH16 = right speed: 1500 us = 0, 1 us = 1 mm/s (valid 1000..2000 us). Returns nothing; read by xy_step."""
+        def v(t):
+            u = _us(t)
+            return (u - 1500.0) / 1000.0 if 1000.0 <= u <= 2000.0 else 0.0
+        self.vref_f, self.vref_r = v(aux8), v(aux12)
 
     def xy_step(self, dt: float, vf: float, vr: float, z: float) -> None:
         if self.alt_only:
@@ -67,6 +75,14 @@ class FcHoldModel:
         if not self.active:
             self.L.xy_defaults(); self.xy_roll_deg = self.xy_pitch_deg = 0.0; return
         mode = self.L.hh_mode()
+        if self.vel_mode and hasattr(self.L, "xy_update_vel") and mode in (0, 1) and (abs(self.vref_f) >= 0.02 or abs(self.vref_r) >= 0.02):
+            L = self.L; L.xy_update_vel.argtypes = [ctypes.c_float] * 6 + [ctypes.POINTER(ctypes.c_float)]
+            L.xy_update_vel(ctypes.c_float(dt), ctypes.c_float(vf), ctypes.c_float(vr), ctypes.c_float(L.hh_correct(ctypes.c_float(z)) if hasattr(L, 'hh_correct') else z),
+                            ctypes.c_float(self.vref_f), ctypes.c_float(self.vref_r), self._xy_buf)
+            self.xy_roll_deg, self.xy_pitch_deg = float(self._xy_buf[0]), float(self._xy_buf[1]); self._vel_was = True; return
+        if self._vel_was:                                           # the command ended: brake first, then hold where it stopped (firmware xyBrakeThenHold)
+            if hasattr(self.L, "xy_brake"): self.L.xy_brake()
+            self._vel_was = False
         self.L.xy_update(ctypes.c_float(dt), ctypes.c_float(vf), ctypes.c_float(vr), ctypes.c_float(self.L.hh_correct(ctypes.c_float(z)) if hasattr(self.L, 'hh_correct') else z), 1 if mode in (0, 1) else 0, self._xy_buf)
         self.xy_roll_deg, self.xy_pitch_deg = float(self._xy_buf[0]), float(self._xy_buf[1])
 
