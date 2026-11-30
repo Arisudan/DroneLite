@@ -85,9 +85,11 @@ class TestSensorsAndLink(unittest.TestCase):
 
     def test_lost_range_while_flying_lands_but_not_on_the_ground(self):
         m = mon(); m.feed_range(1.0, 0.5); m.feed_link(2.5, 100)
-        self.assertEqual(m.check(2.5, True)[0].code, "sensor_lost")
-        g = mon(); g.feed_range(1.0, 0.04); g.feed_link(3.0, 100)
-        self.assertEqual(g.check(3.0, True), [])
+        self.assertEqual(m.check(2.5, True), [])                                      # 1.5 s without range: still flying (the limit is 3 s since 2026-11-30)
+        m.feed_link(3.9, 100); self.assertEqual(m.check(3.9, True), [])               # 2.9 s
+        m.feed_link(4.1, 100); self.assertEqual(m.check(4.1, True)[0].code, "sensor_lost")   # 3.1 s
+        g = mon(); g.feed_range(1.0, 0.04); g.feed_link(4.5, 100)
+        self.assertEqual(g.check(4.5, True), [])
 
     def test_link_loss_while_armed(self):
         m = mon(); m.feed_link(1.0, 5.0)

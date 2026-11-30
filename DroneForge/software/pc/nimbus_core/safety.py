@@ -26,7 +26,7 @@ class SafetyConfig:
     batt_filter_tau_s: float = 2.0
     max_height_m: float = 3.0              # ceiling/perimeter guard (indoor)
     ceiling_samples: int = 3               # 2026-11-30: this many CONSECUTIVE range frames above the ceiling are needed (one 2.5 m spike in the telemetry landed a 0.6 m flight)
-    sensor_loss_s: float = 1.0             # no range frame for this long while airborne -> land
+    sensor_loss_s: float = 3.0             # no range frame for this long while airborne -> land (owner 2026-11-30: 1.0 -> 3.0 s; the range sensor drops out above ~0.5-0.7 m, the FC keeps holding on its EKF meanwhile)
     link_lq_min: float = 20.0
     link_loss_s: float = 1.5               # radio link below link_lq_min (or no link frame) this long while armed -> land
     airborne_height_m: float = 0.10

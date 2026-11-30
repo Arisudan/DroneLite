@@ -176,3 +176,6 @@ CH11 1600-1800 us = POS HOLD + velocity commands: CH12 forward / CH16 right spee
 - Whether the FC velocity mode really got commands could not be told (no rcData in the BFL; debug[2..3] = command OR VO aid).
 - hold_log.py: new last columns sent_vel_fwd_mps, sent_vel_right_mps (what the GCS sent on CH12/CH16), fc_ch12_us, fc_ch16_us (what the FC reports receiving), steer_hz (explorer packets/s).
 - safety.py: ceiling guard needs `ceiling_samples` = 3 consecutive range frames above the limit; config/flight_settings.json ceiling_m 1.0 -> 1.5 (backup .bak_2026-11-30). Tests updated/added.
+
+## 6m (2026-11-30) sensor-loss auto-land 1.0 s -> 3.0 s (owner)
+- safety.py `sensor_loss_s` 3.0. Meanwhile the FC keeps holding on its EKF (baro + flow); the GCS lands only if the range stays silent for 3 s. Test updated.
