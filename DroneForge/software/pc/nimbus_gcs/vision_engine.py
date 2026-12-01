@@ -124,7 +124,7 @@ class VisionEngine:
         self._lock = threading.Lock(); self._stop = threading.Event(); self._thread: Optional[threading.Thread] = None; self._load_lock = threading.Lock(); self._threads = []
         self._da3 = self._vo = self._scrfd = self._arc = self._yolo = None; self._tracker = None; self._track_req = None
         self._rects: dict = {}                                       # per worker thread: the O4 undistortion (1920x1080 -> the 640x480 pinhole the depth/VO models use)
-        self.depth = None; self.depth_t = 0.0; self.obstacles = []; self.detections = []; self.faces = []; self.track_box = None; self.vo_pose = None
+        self.depth = None; self.depth_t = 0.0; self.obstacles = []; self.front_obs_m = None; self.detections = []; self.faces = []; self.track_box = None; self.vo_pose = None
         self._anchor_req = False; self.anchor_t = 0.0; self.aid = None; self.aid_t = 0.0; self.vo_inliers = 0
         self.floor = None; self.pose = None                                           # floor-based DA3 scale (nimbus_depth_core.FloorScale) from the FC's height + attitude
         self.known = self._load_faces()
@@ -271,6 +271,17 @@ class VisionEngine:
                 self.floor = FloorScale()
             depth = depth * self.floor.update(depth, *self.pose)
         self.depth = depth; self.depth_t = time.time()
+        h, w = depth.shape; fy = 305.1782 * h / 480.0; cy = 259.7271 * h / 480.0      # Nimbus-profile intrinsics scaled to the depth map
+        obs = []; front = []
+        for r in range(6):
+            for c in range(8):
+                cell = depth[r * h // 6:(r + 1) * h // 6, c * w // 8:(c + 1) * w // 8]; v = cell[np.isfinite(cell) & (cell > 0.15)]
+                if not v.size: continue
+                d = float(np.percentile(v, 10)); vc = (r + 0.5) * h / 6.0
+                if (vc - cy) * d / fy < 0.3:                                           # not the floor: a point more than 0.3 m below the (level) camera is ground
+                    if 1 <= r <= 4 and 2 <= c <= 5: front.append(d)
+                    if d < 1.0: obs.append((r, c, d))
+        self.front_obs_m = min(front) if front else None
         if on["depth"]:
             dv = depth[np.isfinite(depth) & (depth > 0.1)]
             self._mark("depth", tick, f"nearest {np.percentile(dv, 1):.2f} m" if dv.size else "no depth")
@@ -279,13 +290,6 @@ class VisionEngine:
                 dets = self._yolo(bgr); self.detections = dets
                 self._mark("detect", tick, f"{len(dets)} object(s)" + (f": {dets[0][2]}" if dets else ""))
             else:
-                obs = []; h, w = depth.shape; fy = 305.1782 * h / 480.0; cy = 259.7271 * h / 480.0      # Nimbus-profile intrinsics scaled to the depth map
-                for r in range(6):
-                    for c in range(8):
-                        cell = depth[r * h // 6:(r + 1) * h // 6, c * w // 8:(c + 1) * w // 8]; v = cell[np.isfinite(cell) & (cell > 0.15)]
-                        if not v.size: continue
-                        d = float(np.percentile(v, 10)); vc = (r + 0.5) * h / 6.0
-                        if d < 1.0 and (vc - cy) * d / fy < 0.3: obs.append((r, c, d))      # not the floor: a point more than 0.3 m below the (level) camera is ground
                 self.obstacles = obs
                 self._mark("detect", tick, (f"OBSTACLE {min(o[2] for o in obs):.2f} m" if obs else "clear (nothing within 1.0 m)") + " (depth; add models/detect.onnx for objects)")
 
@@ -407,7 +411,7 @@ def _child(shm_name, meta, cmd_q, out_q, stop_ev):
             dsm = None
             if e.on["depth"] and e.depth is not None and now - e.depth_t < 1.0 and cv2 is not None:
                 dsm = cv2.resize(e.depth, (160, 120)).astype(np.float16)
-            snap = dict(on=dict(e.on), state=dict(e.state), text=dict(e.text), hz=dict(e.hz), depth=dsm, depth_t=e.depth_t, obstacles=list(e.obstacles),
+            snap = dict(on=dict(e.on), state=dict(e.state), text=dict(e.text), hz=dict(e.hz), depth=dsm, depth_t=e.depth_t, obstacles=list(e.obstacles), front_obs_m=e.front_obs_m,
                         detections=[(c_, [float(v) for v in b], l) for c_, b, l in e.detections], yolo=e._yolo is not None,
                         faces=[dict(box=[float(v) for v in f["box"]], who=f["who"], sim=f["sim"]) for f in e.faces], track_box=e.track_box,
                         aid=e.aid, aid_t=e.aid_t, has_anchor=e.has_anchor(), anchor_req=e.anchor_pending(), known=len(e.known))

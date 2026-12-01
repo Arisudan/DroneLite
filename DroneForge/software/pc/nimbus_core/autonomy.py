@@ -70,6 +70,7 @@ class HoverAutonomy:
         self.explore = False
         self._steer_conflict = False
         self.move: Optional[MoveTracker] = None; self._kin = None; self._move_fed = -1.0; self.move_text = ""      # scripted relative moves (nimbus_core/moves.py), 2026-12-01
+        self._depth_obs: Optional[float] = None; self._depth_obs_t: float = 0.0                                      # Depth Anything 3 forward obstacle (m), fed by VisionBar when DEPTH is on
         self.explore_velocity = os.environ.get("DF_EXPLORE_VELOCITY", "1") != "0"      # v4.9 FC velocity mode (CH11 1700 us, CH12/CH16 = speed). An older FC just holds the position then. DF_EXPLORE_VELOCITY=0 = the old raw tilt sticks (ALT HOLD)
         self.explore_pending = False             # EXPLORE pressed during take-off: starts by itself the moment the FC holds the height (2026-11-25)
         core.bus.subscribe(T.TELEMETRY, self._on_telemetry)
@@ -229,6 +230,7 @@ class HoverAutonomy:
         return True
 
     def disarm(self) -> None:
+        if self.move is not None: self.stop_move("disarm")
         with self._lock:
             if self.phase in ("arming", "armed"):
                 self.phase = "idle"; self._arm_only = False; self.message = "disarmed"
@@ -328,10 +330,19 @@ class HoverAutonomy:
         self.core.event(f"AUTONOMY move stopped ({why}): the FC brakes and holds")
         return True
 
+    DEPTH_STOP_M = 0.80
+    DEPTH_STALE_S = 0.80
+
+    def feed_depth_obstacle(self, now: float, dist_m: Optional[float]) -> None:
+        self._depth_obs = dist_m
+        self._depth_obs_t = float(now)
+
     def _move_cmd(self, now: float, cmd):
         """One control tick of a running move: the wanted body speed on CH12 / CH16 (CH11 = velocity mode), centred sticks, yaw untouched."""
         m = self.move; k = self._kin
         if self.ctl.state != HoverState.HOVER: self._finish_move("height hold left HOVER"); return cmd
+        if m.leg.forward_m > 0.05 and self._depth_obs is not None and now - self._depth_obs_t <= self.DEPTH_STALE_S and self._depth_obs < self.DEPTH_STOP_M:
+            self._finish_move(f"obstacle {self._depth_obs:.2f} m ahead"); return cmd
         if k is not None and k[0] > self._move_fed:
             self._move_fed = k[0]
             if not (k[3] and k[4]): self._finish_move("the FC speed is not valid"); return cmd
@@ -364,6 +375,7 @@ class HoverAutonomy:
         self.core.event(f"AUTONOMY land requested ({why})")
 
     def abort(self) -> None:
+        if self.move is not None: self.stop_move("abort")
         with self._lock:
             self._explore_off("abort")
             self.phase = "idle"; self._buf = []

@@ -106,7 +106,7 @@ class MoveTracker:
             return 0.0, 0.0
         self._t_stale0 = None
         l = self.leg; ex, ey = l.forward_m - self.dx, l.right_m - self.dy; d = math.hypot(ex, ey)
-        limit_s = 4.0 * l.length_m / max(self.speed, 0.05) + 6.0                         # a leg that takes far longer than planned = the drone is not moving
+        limit_s = 1.8 * l.length_m / max(self.speed, 0.05) + 4.0                         # cap leg duration so an under-reading EKF cannot let a leg run far past its distance
         if now - self._t_leg0 > limit_s:
             self._fail(f"leg {self.i + 1} took more than {limit_s:.0f} s (is the FC velocity mode on? firmware v4.9)"); return 0.0, 0.0
         if d <= self.TOL_M:                                                            # leg end: stand still, then the next leg

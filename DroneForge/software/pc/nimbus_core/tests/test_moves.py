@@ -116,6 +116,36 @@ class TestMoveThroughTheGcsSimulator(unittest.TestCase):
         finally:
             core.disconnect(); M.LIB_CANDIDATES = old
 
+    def test_depth_obstacle_stops_forward_move(self):
+        from nimbus_core.core import NimbusCore
+        from nimbus_core.moves import MoveTracker
+        from nimbus_pc.hover.controller import HoverState
+        from nimbus_pc.sender import Controls
+        core = NimbusCore(); au = core.autonomy
+        au.phase = "flying"; au.ctl.state = HoverState.HOVER; au.flight_mode = "pos_hold"
+        now = time.monotonic()
+        au._kin = (now, 0.0, 0.0, True, True)
+        ok, _ = au.start_move([(1.0, 0.0)], 0.15)
+        self.assertTrue(ok)
+        # stale obstacle reading (> 0.8 s old) does not stop
+        au.feed_depth_obstacle(now - 2.0, 0.45)
+        au._move_cmd(now, Controls())
+        self.assertIsNotNone(au.move)
+        # fresh obstacle < 0.80 m stops forward move immediately
+        au.feed_depth_obstacle(now, 0.62)
+        au._move_cmd(now + 0.02, Controls())
+        self.assertIsNone(au.move)
+        self.assertIn("obstacle 0.62 m ahead", au.move_text)
+        # backward/right-only leg ignores forward obstacle
+        au._kin = (now + 0.1, 0.0, 0.0, True, True)
+        ok, _ = au.start_move([(-0.5, 0.0)], 0.15)
+        self.assertTrue(ok)
+        au.feed_depth_obstacle(now + 0.1, 0.50)
+        au._move_cmd(now + 0.12, Controls())
+        self.assertIsNotNone(au.move)
+        au.abort()
+        self.assertIsNone(au.move)
+
 
 if __name__ == "__main__":
     unittest.main()
