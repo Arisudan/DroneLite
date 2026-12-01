@@ -420,6 +420,18 @@ class FlightDirector:
         ok, msg = self._au.set_explore(bool(on))
         return Result(ok, msg)
 
+    def move(self, legs, speed_mps: float) -> Result:
+        """Scripted relative moves: legs = [(forward m, right m), ...] flown one after the other at speed_mps from where the drone is (drone axes, yaw not turned). Needs the FC holding in POS HOLD, EXPLORE off."""
+        if not self.core.connected:
+            return Result(False, "Not connected")
+        ok, msg = self._au.start_move(legs, speed_mps)
+        return Result(ok, msg)
+
+    def move_stop(self) -> Result:
+        if not self.core.connected:
+            return Result(False, "Not connected")
+        return Result(True, "Move stopped: the FC holds the position") if self._au.stop_move("operator") else Result(True, "No move is running")
+
     MODE_NAMES = {"stabilize": "STABILIZE: level only, throttle fixed", "alt_hold": "ALT HOLD: holds height, drifts sideways", "pos_hold": "POS HOLD: holds height and position"}
 
     def set_mode(self, mode: str) -> Result:

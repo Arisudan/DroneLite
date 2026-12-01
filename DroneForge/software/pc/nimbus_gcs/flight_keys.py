@@ -1,4 +1,4 @@
-"""Flight keys (2026-11-24, owner): hold A = ARM, hold T = TAKE OFF, press D = DISARM, press L = LAND (Esc = SAFE stays a QShortcut in main_window).
+"""Flight keys (2026-11-24, owner): hold A = ARM, hold T = TAKE OFF, press D = DISARM, press L = LAND, press M = open the MOVE window (Esc = SAFE stays a QShortcut in main_window).
 
 The keys call exactly what the FLY page buttons call (FlyPage.on_main / do_disarm / do_land -> the director), so every gate and refusal is the same: DISARM is refused in the
 air by the director (use LAND, or SAFE), TAKE OFF only from ARMED, ARM only from the ground. A and T must be HELD for the same time as the on-screen hold button
@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import QAbstractSpinBox, QApplication, QComboBox, QLineEdit
 from .components.hold_button import default_hold_ms
 
 HOLD_KEYS = {Qt.Key.Key_A: "arm", Qt.Key.Key_T: "takeoff"}
-TAP_KEYS = {Qt.Key.Key_D: "disarm", Qt.Key.Key_L: "land"}
+TAP_KEYS = {Qt.Key.Key_D: "disarm", Qt.Key.Key_L: "land", Qt.Key.Key_M: "move"}
 
 
 def _typing(w) -> bool:
@@ -57,6 +57,8 @@ class FlightKeys(QObject):
             f.do_disarm()
         elif action == "land":
             f.do_land()
+        elif action == "move":
+            f.open_move()                                                   # M: opens the MOVE window (the legs are entered there; nothing flies until RUN MOVE)
 
     # ---- keyboard
     def _ours(self, e) -> bool:

@@ -68,3 +68,26 @@ class TestPagesB(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_move_window_edits_and_runs_through_the_director(tmp_path):
+    """MOVE card: legs and speed are editable fields that start from config/moves.json (nothing fixed in code); RUN sends exactly what is shown; accepted numbers are remembered."""
+    import os
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt6.QtWidgets import QApplication
+    from nimbus_core import moves as MV
+    from nimbus_gcs import move_card as MC
+    app = QApplication.instance() or QApplication([])
+    f = tmp_path / "moves.json"; MV.save_defaults([(0.8, 0.0), (0.0, -0.3)], 0.12, str(f))
+    old = MV.DEFAULT_PATH; MV.DEFAULT_PATH = str(f)
+    try:
+        MV.load_defaults.__defaults__ = (str(f),); MV.save_defaults.__defaults__ = (str(f),)
+        c = MC.MoveCard(); assert c.legs() == [(0.8, 0.0), (0.0, -0.3)] and abs(c.speed() - 0.12) < 1e-9          # shows the saved numbers, not fixed ones
+        c.fwd[0].setValue(1.0); c.right[1].setValue(0.5); c.fwd[2].setValue(-0.4); c.speed_box.setValue(0.2)
+        got = []; c.runRequested.connect(lambda legs, sp: got.append((legs, sp))); c.btn_run.setEnabled(True); c.btn_run.click()
+        assert got == [([(1.0, 0.0), (0.0, 0.5), (-0.4, 0.0)], 0.2)]
+        c.remember(); assert MV.load_defaults(str(f)) == ([(1.0, 0.0), (0.0, 0.5), (-0.4, 0.0)], 0.2)
+        c.set_state(True, True, "Move: leg 1/3"); assert not c.btn_run.isEnabled() and c.btn_stop.isEnabled() and not c.fwd[0].isEnabled()    # locked while running
+        c.set_state(False, False, ""); assert not c.btn_run.isEnabled()
+    finally:
+        MV.load_defaults.__defaults__ = (old,); MV.save_defaults.__defaults__ = (old,); MV.DEFAULT_PATH = old

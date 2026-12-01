@@ -104,7 +104,8 @@ class FlyPage(QWidget):
         self.btn_main = HoldButton("ARM", "", "drone"); self.btn_main.setFixedHeight(96)
         self.btn_disarm = ActionButton("DISARM", "unlock", "Available once armed"); self.btn_disarm.setToolTip("DISARM  (key D)")
         self.btn_land = ActionButton("LAND", "download", "Available in flight"); self.btn_land.setToolTip("LAND  (key L)")
-        row = QHBoxLayout(); row.setSpacing(8); row.setContentsMargins(0, 0, 0, 0); row.addWidget(self.btn_disarm); row.addWidget(self.btn_land)
+        self.btn_move = ActionButton("MOVE", "drone", "Available when holding"); self.btn_move.setToolTip("MOVE: fly forward / right legs you enter, on the FC velocity mode  (key M)")
+        row = QHBoxLayout(); row.setSpacing(8); row.setContentsMargins(0, 0, 0, 0); row.addWidget(self.btn_disarm); row.addWidget(self.btn_land); row.addWidget(self.btn_move)
         st0 = win.model.core.autonomy.settings
         self.height_field = StepField(min(st0.hover_height, st0.ceiling_m), 0.05, 0.25, max(0.25, st0.ceiling_m))
         self.height_card = Card("Target height"); self.height_card.body.addWidget(self.height_field)
@@ -138,6 +139,7 @@ class FlyPage(QWidget):
         self.btn_main.activated.connect(self.on_main)
         self.btn_disarm.clicked.connect(self.do_disarm)
         self.btn_land.clicked.connect(self.do_land)
+        self.btn_move.clicked.connect(self.open_move)
         self.height_field.valueChanged.connect(self.on_height)
         self.preflight.row_clicked.connect(self._row_clicked)
         self.set_compact(False)
@@ -304,6 +306,35 @@ class FlyPage(QWidget):
         else:
             self.say(res)
 
+    # --- MOVE: scripted relative legs (forward m / right m, editable), a floating window so the FLY layout stays as it is -------------------------------------
+    def _move_win(self):
+        if getattr(self, "_mw", None) is None:
+            from PyQt6.QtWidgets import QDialog, QVBoxLayout
+            from .move_card import MoveCard
+            dlg = QDialog(self); dlg.setWindowTitle("Scripted move"); dlg.setModal(False)
+            lay = QVBoxLayout(dlg); lay.setContentsMargins(8, 8, 8, 8); self.move_card = MoveCard(dlg); lay.addWidget(self.move_card)
+            self.move_card.runRequested.connect(self.on_move_run); self.move_card.stopRequested.connect(self.on_move_stop)
+            self._mw = dlg
+        return self._mw
+
+    def open_move(self) -> None:
+        w = self._move_win(); w.show(); w.raise_(); w.activateWindow()
+
+    def on_move_run(self, legs, speed) -> None:
+        res = self.director.move(legs, speed)
+        if res.ok: self.move_card.remember(); self.status.setText(res.message)
+        else: self.say(res)
+
+    def on_move_stop(self) -> None:
+        self.status.setText(self.director.move_stop().message)
+
+    def _refresh_move(self, ph: str) -> None:
+        au = self.win.model.core.autonomy; st = au.move_status() if hasattr(au, "move_status") else {"active": False, "text": ""}
+        can = ph == "holding" and not getattr(au, "explore", False) and not getattr(au, "explore_pending", False)
+        self.btn_move.set_enabled_with_reason(can or st["active"], "" if (can or st["active"]) else "Not connected" if ph == "disconnected" else "Available when holding")
+        self.btn_move.set_label("\u25cf MOVE" if st["active"] else "MOVE")
+        if getattr(self, "_mw", None) is not None: self.move_card.set_state(can, st["active"], st["text"])
+
     def on_explore(self) -> None:
         au = self.win.model.core.autonomy
         on = not (getattr(au, "explore", False) or getattr(au, "explore_pending", False))      # a second click cancels a queued EXPLORE too
@@ -384,6 +415,7 @@ class FlyPage(QWidget):
         self.height_field.set_enabled_state(ph != "disconnected" and ph != "fault")
         self._refresh_mode(st.flight_mode, ph != "disconnected")
         self._refresh_explore(ph)
+        self._refresh_move(ph)
         # pre-flight
         sig = tuple((c.id, c.ok, c.blocking, c.detail) for c in checks)
         if sig != self._sig:

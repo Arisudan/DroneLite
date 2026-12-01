@@ -1,0 +1,121 @@
+"""Scripted relative moves (nimbus_core/moves.py + the GCS autonomy): validation, the leg tracker with a lagged speed loop, safety stops, and the whole path through the simulated FC (firmware v4.9 model)."""
+import dataclasses
+import math
+import os
+import tempfile
+import time
+import unittest
+
+from nimbus_core import fc_hold_model as M
+from nimbus_core import moves as MV
+from nimbus_core import settings as S
+from nimbus_core.core import NimbusCore
+from nimbus_pc.mapper import MODE_VEL_TICKS
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+V49 = os.path.join(ROOT, "tools_scripts", "fc_hold_sim", "libhh_v49.so")
+
+
+class TestValidate(unittest.TestCase):
+    def test_accepts_and_rejects(self):
+        ok, why = MV.validate([(1.0, 0.0), (0.0, 0.5)], 0.15); self.assertEqual(why, ""); self.assertEqual(len(ok), 2)
+        for legs, spd in (([], 0.15), ([(4.0, 0.0)], 0.15), ([(1, 0)], 0.5), ([(1, 0)], 0.01), ([(float("nan"), 0)], 0.15), ([("a", 0)], 0.15), ([(0.0, 0.01)], 0.15),
+                          ([(3, 0)] * 4, 0.15), ([(1, 0)] * 7, 0.15)):
+            r, why = MV.validate(legs, spd); self.assertIsNone(r, (legs, spd)); self.assertTrue(why)
+        r, _ = MV.validate([(1.0, 0.0), (0.0, 0.0), (0.0, 0.5)], 0.15); self.assertEqual(len(r), 2)           # an empty row is skipped
+
+    def test_defaults_file_round_trip_and_missing_file(self):
+        d = tempfile.mkdtemp(); p = os.path.join(d, "moves.json")
+        self.assertEqual(MV.load_defaults(p), ([], 0.15))                                       # missing file: empty list, not a fixed distance
+        MV.save_defaults([(1.0, 0.0), (0.0, -0.5)], 0.2, p); legs, spd = MV.load_defaults(p)
+        self.assertEqual(legs, [(1.0, 0.0), (0.0, -0.5)]); self.assertAlmostEqual(spd, 0.2)
+        legs, spd = MV.load_defaults(MV.DEFAULT_PATH); self.assertTrue(legs)                     # the shipped config/moves.json holds the example legs
+
+
+def _fly(tracker, lag=0.6, delay=0.2, dt=0.02, t_max=90.0, vscale=1.0):
+    """The FC speed loop as a first-order lag + delay on the wanted speed; the tracker integrates the (scaled) speed it is told."""
+    t = 0.0; vf = vr = 0.0; q = []; n_d = int(delay / dt); maxv = 0.0; track = []
+    while t < t_max and tracker.state == "running":
+        t += dt; tracker.feed(t, vf * vscale, vr * vscale); cf, cr = tracker.step(t); q.append((cf, cr))
+        a, b = q.pop(0) if len(q) > n_d else (0.0, 0.0)
+        vf += (a - vf) * dt / lag; vr += (b - vr) * dt / lag; maxv = max(maxv, math.hypot(vf, vr)); track.append((t, vf, vr))
+    return t, maxv, track
+
+
+class TestTracker(unittest.TestCase):
+    def test_two_legs_finish_in_order_without_overshooting_the_speed(self):
+        tr = MV.MoveTracker([(1.0, 0.0), (0.0, 0.5)], 0.15); t, maxv, track = _fly(tr)
+        self.assertEqual(tr.state, "done", tr.reason); self.assertLess(maxv, 0.15 + 0.03)       # never above the set speed (+ lag)
+        x = sum(v * 0.02 for _, v, _r in track); y = sum(r * 0.02 for _, _v, r in track)         # the flown path (true speeds)
+        self.assertAlmostEqual(x, 1.0, delta=0.2); self.assertAlmostEqual(y, 0.5, delta=0.2)
+        self.assertGreater(t, 1.0 / 0.15)                                                        # it takes about the planned time, not a jump
+
+    def test_leg_direction_signs(self):
+        for leg in ((-0.6, 0.0), (0.0, -0.6), (0.4, 0.4)):
+            tr = MV.MoveTracker([leg], 0.15); _t, _m, track = _fly(tr); self.assertEqual(tr.state, "done")
+            x = sum(v * 0.02 for _, v, _r in track); y = sum(r * 0.02 for _, _v, r in track)
+            self.assertAlmostEqual(x, leg[0], delta=0.2); self.assertAlmostEqual(y, leg[1], delta=0.2)
+
+    def test_scale_error_of_the_speed_estimate_shows_in_the_distance(self):
+        tr = MV.MoveTracker([(1.0, 0.0)], 0.15); _t, _m, track = _fly(tr, vscale=0.8)        # the EKF reads 20 % low: the drone really flies 1.25 m
+        self.assertEqual(tr.state, "done"); self.assertAlmostEqual(sum(v * 0.02 for _, v, _r in track), 1.25, delta=0.25)
+
+    def test_no_speed_data_stops_and_fails(self):
+        tr = MV.MoveTracker([(1.0, 0.0)], 0.15); tr.feed(0.0, 0.0, 0.0)
+        for k in range(1, 200): tr.step(k * 0.02)                                               # 4 s without any feed
+        self.assertEqual(tr.state, "failed"); self.assertIn("no speed data", tr.reason); self.assertEqual(tr.step(5.0), (0.0, 0.0))
+
+    def test_a_drone_that_does_not_move_times_out(self):
+        tr = MV.MoveTracker([(1.0, 0.0)], 0.15); t = 0.0
+        while t < 60 and tr.state == "running": t += 0.02; tr.feed(t, 0.0, 0.0); tr.step(t)
+        self.assertEqual(tr.state, "failed"); self.assertIn("took more than", tr.reason); self.assertLess(t, 35)
+
+    def test_cancel_stops_commanding(self):
+        tr = MV.MoveTracker([(1.0, 0.0)], 0.15); tr.feed(0.0, 0.0, 0.0); tr.step(0.02); tr.cancel("operator")
+        self.assertEqual(tr.state, "failed"); self.assertEqual(tr.step(0.04), (0.0, 0.0))
+
+
+@unittest.skipUnless(M.lib_path() and os.path.exists(V49), "simulator library missing")
+class TestMoveThroughTheGcsSimulator(unittest.TestCase):
+    def _wait(self, core, cond, timeout, what):
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < timeout:
+            core.tick(); time.sleep(0.01)
+            if cond(): return
+        self.fail("timeout: " + what)
+
+    def test_refusals_then_forward_one_metre_and_right_half_a_metre(self):
+        old = M.LIB_CANDIDATES; M.LIB_CANDIDATES = (V49,)
+        core = NimbusCore(); d = core.director; au = d._au
+        st = dataclasses.replace(au.settings, hover_height=0.5, ceiling_m=1.5, thr_hover0=0.66, thr_max=0.85, measured=True, batt_ref_v=13.8, profile="fc")
+        self.assertTrue(d.apply_settings(st, persist=False).ok)
+        core.connect_sim(params=dataclasses.replace(S.plant_params(st), hover_thr=0.72), ctrl_delay_s=0.1)
+        try:
+            self._wait(core, lambda: d.preflight_input().get("range_m") is not None and (d.preflight_input().get("link_lq") or 0) > 0, 20, "telemetry")
+            for _ in range(400): core.tick(); time.sleep(0.01)
+            self.assertFalse(d.move([(1.0, 0.0)], 0.15).ok)                                      # on the ground: refused
+            self.assertTrue(d.arm().ok); self._wait(core, lambda: d.state().phase == "armed", 25, "armed")
+            self.assertTrue(d.takeoff(0.5).ok); self._wait(core, lambda: d.state().phase == "holding", 100, "holding")
+            for _ in range(600): core.tick(); time.sleep(0.01)
+            self.assertFalse(d.move([(5.0, 0.0)], 0.15).ok); self.assertFalse(d.move([(1.0, 0.0)], 0.9).ok); self.assertFalse(d.move([], 0.15).ok)
+            sim = core.sess.sim; x0, y0 = sim.x, sim.y
+            self.assertTrue(d.move([(1.0, 0.0), (0.0, 0.5)], 0.15).ok)
+            self.assertFalse(d.move([(1.0, 0.0)], 0.15).ok)                                     # already running
+            self.assertFalse(d.explore(True).ok)                                                # EXPLORE refused while a move runs
+            c = au.controls(time.monotonic()); self.assertEqual(c.aux7, MODE_VEL_TICKS)         # the velocity mode is selected
+            t0 = time.monotonic(); seen_leg2 = False
+            while time.monotonic() - t0 < 80 and au.move is not None:
+                core.tick(); time.sleep(0.01); seen_leg2 = seen_leg2 or au.move_status()["leg"] == 2
+            self.assertIsNone(au.move, "the move should have finished"); self.assertTrue(seen_leg2)
+            for _ in range(500): core.tick(); time.sleep(0.01)                                  # settle: the FC brakes and holds
+            dx, dy = sim.x - x0, sim.y - y0
+            self.assertAlmostEqual(dx, 1.0, delta=0.35); self.assertAlmostEqual(dy, 0.5, delta=0.35)     # the sim speed estimate is not perfect
+            self.assertLess(math.hypot(sim.vx, sim.vy), 0.08); self.assertLess(abs(sim.z - 0.5), 0.25)
+            self.assertTrue(d.move([(0.5, 0.0)], 0.1).ok); d.land()                              # a second move starts; LAND cancels it
+            core.tick(); self.assertIsNone(au.move)
+        finally:
+            core.disconnect(); M.LIB_CANDIDATES = old
+
+
+if __name__ == "__main__":
+    unittest.main()

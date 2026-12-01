@@ -21,6 +21,7 @@ from nimbus_pc.sender import Controls
 
 from . import settings as S
 from .steering import SteerLink
+from .moves import MoveTracker, validate as validate_moves
 from . import topics as T
 
 
@@ -68,6 +69,7 @@ class HoverAutonomy:
         self.steer = SteerLink()                 # EXPLORE: stick wishes from the PC autonomy (nimbus_core/steering.py); the listener starts on the first EXPLORE
         self.explore = False
         self._steer_conflict = False
+        self.move: Optional[MoveTracker] = None; self._kin = None; self._move_fed = -1.0; self.move_text = ""      # scripted relative moves (nimbus_core/moves.py), 2026-12-01
         self.explore_velocity = os.environ.get("DF_EXPLORE_VELOCITY", "1") != "0"      # v4.9 FC velocity mode (CH11 1700 us, CH12/CH16 = speed). An older FC just holds the position then. DF_EXPLORE_VELOCITY=0 = the old raw tilt sticks (ALT HOLD)
         self.explore_pending = False             # EXPLORE pressed during take-off: starts by itself the moment the FC holds the height (2026-11-25)
         core.bus.subscribe(T.TELEMETRY, self._on_telemetry)
@@ -82,6 +84,8 @@ class HoverAutonomy:
             self.fc_mode = d.get("mode", "")
             return
         now = time.monotonic()
+        if name == "kinematic" and d.get("vx_mps") is not None:                # the FC EKF speed (body forward / right with v4.9): the scripted moves integrate it
+            self._kin = (now, float(d["vx_mps"]), float(d["vy_mps"]), bool(d.get("vel_body", False)), bool(d.get("valid", False)))
         s = to_sample(name, d, now)
         if s is None:
             return
@@ -262,6 +266,8 @@ class HoverAutonomy:
                 if was: self.core.event("AUTONOMY explore stopped (operator)")
                 elif pend: self.core.event("AUTONOMY explore queue cancelled (operator)")
                 return True, "Explore cancelled" if (pend and not was) else "Explore stopped: the FC holds the position"
+            if self.move is not None:
+                return False, "A scripted move is running: stop it first (STOP MOVE)"
             if self.phase != "flying" or self.ctl.state not in (HoverState.TAKEOFF, HoverState.SIGN_CHECK, HoverState.HOVER):
                 return False, "Explore needs the drone in flight: press TAKE OFF first (it starts by itself when the FC holds the height)"
             if self.ctl.state != HoverState.HOVER:
@@ -297,7 +303,56 @@ class HoverAutonomy:
         if self.explore:
             self.explore = False; self.steer.active = False; self.core.event(f"AUTONOMY explore stopped ({why})")
 
+    # --- scripted relative moves (forward / right legs on the FC velocity mode) ---------------------------------------------------
+    def start_move(self, legs, speed_mps: float) -> tuple:
+        """Fly the legs (forward m, right m) at speed_mps in the drone's axes from where it is now. Only while the FC holds the height in POS HOLD (firmware v4.9 velocity mode), EXPLORE off."""
+        ok, why = validate_moves(legs, speed_mps)
+        if ok is None: return False, why
+        with self._lock:
+            if self.phase != "flying" or self.ctl.state != HoverState.HOVER: return False, "A move needs the drone holding its height: take off first and wait for HOLDING"
+            if self.explore or self.explore_pending: return False, "EXPLORE is on: switch it off first"
+            if self.move is not None: return False, "A move is already running: STOP MOVE first"
+            if self.flight_mode != "pos_hold": return False, "A move needs POS HOLD (the sideways hold is off in ALT HOLD)"
+            k = self._kin
+            if k is None or time.monotonic() - k[0] > 1.0 or not k[3] or not k[4]:
+                return False, "No fresh body speed from the FC (the move needs firmware v4.9 and a valid flow estimate)"
+            self.move = MoveTracker(ok, speed_mps); self._move_fed = -1.0
+            self.move_text = self.move.status_text()
+        self.core.event("AUTONOMY move started: " + ", then ".join(f"{l.forward_m:+.2f} m forward / {l.right_m:+.2f} m right" for l in ok) + f" at {float(speed_mps):.2f} m/s")
+        return True, f"Move started: {len(ok)} leg(s) at {float(speed_mps):.2f} m/s"
+
+    def stop_move(self, why: str = "operator") -> bool:
+        with self._lock:
+            if self.move is None: return False
+            self.move.cancel(why); self.move = None; self.move_text = ""
+        self.core.event(f"AUTONOMY move stopped ({why}): the FC brakes and holds")
+        return True
+
+    def _move_cmd(self, now: float, cmd):
+        """One control tick of a running move: the wanted body speed on CH12 / CH16 (CH11 = velocity mode), centred sticks, yaw untouched."""
+        m = self.move; k = self._kin
+        if self.ctl.state != HoverState.HOVER: self._finish_move("height hold left HOVER"); return cmd
+        if k is not None and k[0] > self._move_fed:
+            self._move_fed = k[0]
+            if not (k[3] and k[4]): self._finish_move("the FC speed is not valid"); return cmd
+            m.feed(k[0], k[1], k[2])
+        vf, vr = m.step(now)
+        self.move_text = m.status_text()
+        if m.state != "running":
+            self._finish_move(m.reason if m.state == "failed" else "", done=(m.state == "done")); return cmd
+        return replace(cmd, roll=0.0, pitch=0.0, aux7=MODE_VEL_TICKS, aux8=vel_to_ticks(vf), aux12=vel_to_ticks(vr))
+
+    def _finish_move(self, why: str, done: bool = False) -> None:
+        m = self.move; self.move = None
+        self.move_text = "Move finished" if done else ("Move stopped: " + why if why else "")
+        self.core.event("AUTONOMY move finished: the FC holds the new position" if done else f"AUTONOMY move stopped ({why})")
+
+    def move_status(self) -> dict:
+        m = self.move
+        return {"active": m is not None, "text": self.move_text, "leg": (m.i + 1) if m else 0, "legs": len(m.legs) if m else 0, "remaining_m": m.remaining_m if m else 0.0}
+
     def land(self, why: str = "operator") -> None:
+        if self.move is not None: self.stop_move("landing")
         with self._lock:
             self._explore_off("landing")
             if self.phase == "arming":
@@ -383,6 +438,7 @@ class HoverAutonomy:
                         return Controls()
                 return Controls(arm=True)
             if self.phase != "flying":
+                if self.move is not None: self.move = None; self.move_text = ""
                 return Controls()
             dt = 0.02 if self._t_last is None else min(max(now - self._t_last, 0.005), 0.1)
             self._t_last = now
@@ -414,6 +470,8 @@ class HoverAutonomy:
                         cmd = replace(cmd, roll=0.0, pitch=0.0, yaw=yw, aux7=MODE_VEL_TICKS, aux8=vel_to_ticks(vf), aux12=vel_to_ticks(vr))
                     elif st is not None:                                  # stale or absent: centred sticks + POS HOLD = the FC holds the position
                         cmd = replace(cmd, roll=st[0], pitch=st[1], yaw=st[2], aux7=MODE_ALT_TICKS)      # ALT HOLD on AUX7: the FC pauses its sideways loop, the sticks are pure tilt (fc firmware v4.2+)
+            if self.move is not None and not self.explore:
+                cmd = self._move_cmd(now, cmd)
             if self.ctl.state == HoverState.DONE:
                 self._learn_hover_after_flight()
                 self.core.event(f"AUTONOMY finished: {self.ctl.reason or 'landed'}")
