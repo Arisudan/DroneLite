@@ -77,4 +77,4 @@ class ToastHost(QWidget):
         if par is None:
             return
         self.adjustSize(); w, h = self.sizeHint().width(), self.sizeHint().height()
-        self.setGeometry((par.width() - w) // 2, par.height() - h - 24, w, h)
+        self.setGeometry(max(12, par.width() - w - 16), 58, w, h)

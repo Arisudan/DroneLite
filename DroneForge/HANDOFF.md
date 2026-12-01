@@ -222,3 +222,22 @@ Why: roam.py control="lqr" outputs TILT-ANGLE sticks from a PC lateral LQR (tune
 - `nimbus_core/safety.py`: `SafetyConfig.ceiling_jump_m = 0.5` and `SafetyMonitor._ceil_ref_m`; `feed_range()` ignores upward jumps `> ceiling_jump_m` above `_ceil_ref_m` for the ceiling counter (`_ceil_n = 0`, `_ceil_ref_m` not updated to the jumped value) so a bad/stuck range spike cannot trigger a `ceiling` landing, while genuine gradual climbs above `max_height_m` still trigger after `ceiling_samples` frames. Reset clears `_ceil_ref_m`.
 - `nimbus_core/hold_log.py`: added `range_age_s` column right after `range_m` (`COLS`), tracking `optrange` receipt time via `self.clock()` so stale/dropped range frames are visible in `*_hold.csv`.
 - Tests (`test_safety.py`, `test_hold_log.py`, `test_hover_reasons.py`, `test_director.py`): 46 passed in 27.04s.
+
+## 6t (2026-12-01) FLY page: full-size Video / Map PiP + compact HeightPlot with inline phase pill
+- `nimbus_gcs/fly_page.py`: replaced the 50/50 top split with `_VideoMapStage` — full-size video (`SceneView`) by default and the 2D map (`RvizMapView`) as a top-right PiP (~28% width, 16:9). Clicking the small PiP or its `⇄` badge swaps Main ↔ PiP; `RvizMapView.bar` (`RST` / `Open RViz`) hides while in PiP and shows when maximized.
+- `nimbus_gcs/fly_page.py`, `viz/height_plot.py`: rebalanced the left column to 72% Video/Map and 28% compact `HeightPlot` (minHeight 145), and moved `phase_lbl` into a status-coloured pill inside the `HeightPlot` header (`(100, 4)`).
+- Tests (`test_fly_layout.py`, `test_ui_2026_11_24.py`, `test_pages_b.py`): 14 passed in 5.57s.
+
+## 6u (2026-12-01) FLY page: right-column cleanup + inline `PRE-FLIGHT | MOVE` stack + quick-step `MoveCard`
+- `nimbus_gcs/move_card.py`: added 1-click directional quick steps (`← ↑ ↓ →` by `Step m`), 1 leg shown by default (or saved legs) with `+`/`−` up to 4 legs, and prominent `RUN MOVE` / red-bordered `STOP MOVE` buttons.
+- `nimbus_gcs/fly_page.py`: removed `MOVE` from `DISARM | LAND` and removed the floating `QDialog`; replaced the bottom-right `preflight` slot with a `PRE-FLIGHT | MOVE (M)` `QStackedWidget` (always editable on the ground, auto-switches to `MOVE` in `HOLDING`, back to `PRE-FLIGHT` on land/disarm). Hid the jumping `why` label (`btn_main` already shows it), tightened card/outer margins, and routed `self.status` updates to `win.say()`.
+- Tests (`test_fly_layout.py`, `test_ui_2026_11_24.py`, `test_pages_b.py`): 15 passed in 5.99s.
+
+## 6v (2026-12-01) FLY tab & shell polish: MoveCard theme, PiP-aware HUD, 2-row Flight mode, top telemetry bar, framed VisionBar, non-intrusive toasts/status
+- `nimbus_gcs/move_card.py`: styled spinboxes, quick-step buttons (`← ↑ ↓ →`), `+`/`−`, `RUN MOVE` and `STOP MOVE` in the GCS slate/accent theme.
+- `nimbus_gcs/viz/scene_view.py`: hides the large HUD in small PiP (`W < 340` or `H < 180`, shows a compact `VIDEO` tag); when full-size, draws `ALT` (top-left), `HDG` (top-center, clear of the top-right PiP), and `V/S` (bottom-right) in dark translucent pills.
+- `nimbus_gcs/fly_page.py`: split `Flight mode` into 2 rows (`ALT HOLD | POS HOLD` above full-width `EXPLORE`); moved `BottomStrip` (`HEIGHT / TARGET / ERROR / RANGE`) to the top of the left column above Video/Map; added `1px solid T.HAIR` rounded hairline frames around Video/Map (`stage_border`), top-right PiP (`pip_border` `T.HAIR2`), `HeightPlot` (`flyPlotBox`), and `right_stack` (`flyRightStack`).
+- `nimbus_gcs/vision_bar.py`: full-width framed bar (`minHeight 56`, `10 px` top/bottom padding, `36 px` tall / `92 px` wide buttons with hover accent) so buttons are breathable and easy to click; compact `fly_page.py` minimums trimmed slightly so `1280x720` still fits without scrollbars.
+- `nimbus_gcs/components/toast.py`, `main_window.py`: anchored `ToastHost` to the top-right (`58 px` below header) and fixed `status_line` height (`22 px`) so messages never shift or cover the FLY tab / VisionBar.
+- `nimbus_gcs/map_feed.py`: `FrameShare.close()` now calls `self.buf.release()` before `self.shm.close()` / `self.shm.unlink()` (previously `BufferError` on the held `memoryview` skipped `unlink()`, causing Python 3.12 `resource_tracker` leak warnings at shutdown).
+- Tests (`test_fly_layout.py`, `test_ui_2026_11_24.py`, `test_pages_b.py`, `test_flight_keys.py`): 17 passed in 11.95s.

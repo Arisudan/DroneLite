@@ -22,7 +22,7 @@ ON_ACC = "#0B1626"            # text on an ACC fill
 GRID = 8
 SP = {"xs": 4, "s": 8, "m": 16, "l": 24, "xl": 32}
 RADIUS = {"s": 4, "m": 8, "l": 12}
-TOP_BAR_H, BOTTOM_STRIP_H, RIGHT_COL_W = 56, 80, 376          # concept-2 proportions at 1920x1080 (scale with the window)
+TOP_BAR_H, BOTTOM_STRIP_H, RIGHT_COL_W = 56, 80, 430          # concept-2 proportions; widened to 430 for inline MOVE + Flight mode
 HOLD_MS_DEFAULT = 1000                                          # press-and-hold time for ARM / TAKE OFF
 
 _ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "fonts")

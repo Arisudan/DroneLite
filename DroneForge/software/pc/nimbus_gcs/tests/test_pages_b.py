@@ -87,6 +87,12 @@ def test_move_window_edits_and_runs_through_the_director(tmp_path):
         got = []; c.runRequested.connect(lambda legs, sp: got.append((legs, sp))); c.btn_run.setEnabled(True); c.btn_run.click()
         assert got == [([(1.0, 0.0), (0.0, 0.5), (-0.4, 0.0)], 0.2)]
         c.remember(); assert MV.load_defaults(str(f)) == ([(1.0, 0.0), (0.0, 0.5), (-0.4, 0.0)], 0.2)
+        # quick-step directional button + expandable leg rows
+        c.step_box.setValue(0.6); c.set_state(True, False, "")
+        c.quick_btns[1][0].click()                                          # ↑ Forward
+        assert got[-1] == ([(0.6, 0.0)], 0.2)
+        c.btn_add.click(); assert c._visible_rows == 3
+        c.btn_rem.click(); assert c._visible_rows == 2
         c.set_state(True, True, "Move: leg 1/3"); assert not c.btn_run.isEnabled() and c.btn_stop.isEnabled() and not c.fwd[0].isEnabled()    # locked while running
         c.set_state(False, False, ""); assert not c.btn_run.isEnabled()
     finally:

@@ -10,7 +10,7 @@ import numpy as np
 
 from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QImage
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget
 
 from . import theme as T
 from .components import ActionButton, Card, HoldButton, StepField
@@ -76,6 +76,83 @@ class _SideCol(QWidget):
     min_h = 520
 
 
+class _VideoMapStage(QWidget):
+    """Full-size main view (video by default) with the other view as a clickable top-right PiP."""
+    def __init__(self, scene: QWidget, flymap: QWidget, parent=None) -> None:
+        super().__init__(parent)
+        self.scene, self.flymap = scene, flymap
+        self.main_is_map = False
+        for w in (self.scene, self.flymap):
+            w.setParent(self)
+            w.setMinimumSize(0, 0)
+            w.installEventFilter(self)
+        self.swap_btn = QPushButton("\u21c4", self)
+        self.swap_btn.setToolTip("Swap video and map")
+        self.swap_btn.setFixedSize(26, 22)
+        self.swap_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.swap_btn.setFont(T.f_body(12))
+        self.swap_btn.setStyleSheet(
+            f"QPushButton{{background:{T.PANEL};color:{T.TXT};border:1px solid {T.HAIR2};border-radius:4px;padding:0;}}"
+            f"QPushButton:hover{{border-color:{T.ACC};}}"
+        )
+        self.swap_btn.clicked.connect(self.swap)
+        self.pip_border = QFrame(self)
+        self.pip_border.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.pip_border.setStyleSheet(f"border:1px solid {T.HAIR2};border-radius:4px;background:transparent;")
+        self.stage_border = QFrame(self)
+        self.stage_border.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.stage_border.setStyleSheet(f"border:1px solid {T.HAIR};border-radius:6px;background:transparent;")
+        self._apply()
+
+    def pip_widget(self) -> QWidget:
+        return self.scene if self.main_is_map else self.flymap
+
+    def main_widget(self) -> QWidget:
+        return self.flymap if self.main_is_map else self.scene
+
+    def swap(self) -> None:
+        self.main_is_map = not self.main_is_map
+        self._apply()
+
+    def _apply(self) -> None:
+        main_w, pip_w = self.main_widget(), self.pip_widget()
+        main_w.setCursor(Qt.CursorShape.ArrowCursor)
+        pip_w.setCursor(Qt.CursorShape.PointingHandCursor)
+        if hasattr(self.flymap, "bar"):
+            self.flymap.bar.setVisible(self.main_is_map)
+        self._layout_views()
+        main_w.lower()
+        pip_w.raise_()
+        self.pip_border.raise_()
+        self.stage_border.raise_()
+        self.swap_btn.raise_()
+
+    def _layout_views(self) -> None:
+        w, h = self.width(), self.height()
+        if w <= 0 or h <= 0:
+            return
+        self.main_widget().setGeometry(0, 0, w, h)
+        self.stage_border.setGeometry(0, 0, w, h)
+        pw = max(140, min(280, int(w * 0.28)))
+        ph = max(84, min(168, int(pw * 9 / 16), max(84, h - 20)))
+        m = 10
+        px, py = w - pw - m, m
+        self.pip_widget().setGeometry(px, py, pw, ph)
+        self.pip_border.setGeometry(px, py, pw, ph)
+        self.swap_btn.move(px + 6, py + 6)
+
+    def resizeEvent(self, ev) -> None:
+        super().resizeEvent(ev)
+        self._layout_views()
+
+    def eventFilter(self, obj, ev) -> bool:
+        from PyQt6.QtCore import QEvent
+        if obj is self.pip_widget() and ev.type() == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
+            self.swap()
+            return True
+        return super().eventFilter(obj, ev)
+
+
 class FlyPage(QWidget):
     def __init__(self, win) -> None:
         super().__init__()
@@ -85,33 +162,41 @@ class FlyPage(QWidget):
         self._last_phase = None
         self.setMinimumWidth(1000)
         self._compact: bool | None = None; self._video_started = False; self._last_vf = None
-        # --- left: scene (+ PiP), timeline, plot
+        # --- left: scene (+ PiP), compact height plot with inline phase pill
         self.scene = SceneView(); self.plot = HeightPlot()
-        self.phase_lbl = QLabel("PHASE  SAFE"); self.phase_lbl.setFont(T.f_body(12)); self.phase_lbl.setStyleSheet(f"color:{T.DIM}")
-        left = QVBoxLayout(); left.setSpacing(16); left.setContentsMargins(0, 0, 0, 0)
+        self.phase_lbl = QLabel("PHASE  SAFE", self.plot); self.phase_lbl.setFont(T.f_label(10))
+        self.phase_lbl.setFixedHeight(22); self.phase_lbl.move(100, 4)
+        self._phase_style = None; self._style_phase("safe")
+        self.strip = BottomStrip()
+        self.strip.setStyleSheet(f"background:{T.PANEL};border:1px solid {T.HAIR};border-radius:6px;")
+        left = QVBoxLayout(); left.setSpacing(8); left.setContentsMargins(0, 0, 0, 0)
+        left.addWidget(self.strip)                       # pilot telemetry bar (HEIGHT / TARGET / ERROR / RANGE) at the top
         IGN = QSizePolicy.Policy.Ignored
         for wdg in (self.scene, self.plot):         # share the height by weight only (not by size hints)
             wdg.setSizePolicy(QSizePolicy.Policy.Expanding, IGN)
-        self.scene.setMinimumHeight(150); self.plot.setMinimumHeight(180)
+        self.scene.setMinimumHeight(150); self.plot.setMinimumHeight(145)
         from .rviz_map_view import RvizMapView
-        self.flymap = RvizMapView(win); self.flymap.setSizePolicy(QSizePolicy.Policy.Ignored, IGN); self.scene.setSizePolicy(QSizePolicy.Policy.Ignored, IGN)
-        top = QHBoxLayout(); top.setSpacing(12); top.setContentsMargins(0, 0, 0, 0); top.addWidget(self.scene, 1); top.addWidget(self.flymap, 1)   # half video, half map (2026-11-23)
-        left.addLayout(top, 55)
-        tl = QVBoxLayout(); tl.setSpacing(0); tl.setContentsMargins(24, 0, 24, 0)
-        tl.addWidget(self.phase_lbl); tl.addWidget(self.plot, 1)
-        left.addLayout(tl, 62)
+        self.flymap = RvizMapView(win)
+        self.stage = _VideoMapStage(self.scene, self.flymap, self)
+        self.stage.setSizePolicy(QSizePolicy.Policy.Expanding, IGN)
+        self.stage.setMinimumHeight(150)
+        left.addWidget(self.stage, 72)
+        plot_box = QFrame(); plot_box.setObjectName("flyPlotBox")
+        plot_box.setStyleSheet(f"#flyPlotBox{{background:{T.BG};border:1px solid {T.HAIR};border-radius:6px;}}")
+        tl = QVBoxLayout(plot_box); tl.setSpacing(0); tl.setContentsMargins(2, 2, 2, 2)
+        tl.addWidget(self.plot, 1)
+        left.addWidget(plot_box, 28)
         # --- right column
         self.btn_main = HoldButton("ARM", "", "drone"); self.btn_main.setFixedHeight(96)
         self.btn_disarm = ActionButton("DISARM", "unlock", "Available once armed"); self.btn_disarm.setToolTip("DISARM  (key D)")
         self.btn_land = ActionButton("LAND", "download", "Available in flight"); self.btn_land.setToolTip("LAND  (key L)")
-        self.btn_move = ActionButton("MOVE", "drone", "Available when holding"); self.btn_move.setToolTip("MOVE: fly forward / right legs you enter, on the FC velocity mode  (key M)")
-        row = QHBoxLayout(); row.setSpacing(8); row.setContentsMargins(0, 0, 0, 0); row.addWidget(self.btn_disarm); row.addWidget(self.btn_land); row.addWidget(self.btn_move)
+        row = QHBoxLayout(); row.setSpacing(8); row.setContentsMargins(0, 0, 0, 0); row.addWidget(self.btn_disarm); row.addWidget(self.btn_land)
         st0 = win.model.core.autonomy.settings
         self.height_field = StepField(min(st0.hover_height, st0.ceiling_m), 0.05, 0.25, max(0.25, st0.ceiling_m))
         self.height_card = Card("Target height"); self.height_card.body.addWidget(self.height_field)
         self.mode_btns = {}
         # FLIGHT MODE card (2026-11-24 redesign): a two-part selector ALT HOLD | POS HOLD, EXPLORE as its own toggle (the PC explorer steers), one line saying what the mode does
-        self.mode_card = Card("Flight mode"); mv = self.mode_card.body; mv.setSpacing(8)
+        self.mode_card = Card("Flight mode"); mv = self.mode_card.body; mv.setSpacing(6)
         from .components.mode_tile import ModeTile                                       # 3D keycap tiles (2026-11-24): raised, the active one pressed in with an accent trace
         mrow = QHBoxLayout(); mrow.setSpacing(8); mrow.setContentsMargins(0, 0, 0, 0)
         for m, lab, _ in MODES:
@@ -121,50 +206,67 @@ class FlyPage(QWidget):
         self.btn_explore = ModeTile("EXPLORE", "explorer steers", "explore")
         self.btn_explore.setToolTip("EXPLORE: the PC explorer steers through the map while the FC holds the height")
         self.btn_explore.clicked.connect(self.on_explore); self._explore_sig = None      # the PC explorer steers (nimbus_core/steering.py)
-        self.mode_text = QLabel(""); self.mode_text.setWordWrap(True); self.mode_text.setMinimumHeight(30); self.mode_text.setAlignment(Qt.AlignmentFlag.AlignTop); self.mode_text.setFont(T.f_body(11)); self.mode_text.setStyleSheet(f"color:{T.DIM}")
-        mrow.addWidget(self.btn_explore, 1); self._mrow = mrow; mv.addLayout(mrow); mv.addWidget(self.mode_text)
+        self.mode_text = QLabel(""); self.mode_text.setWordWrap(True); self.mode_text.setMinimumHeight(18); self.mode_text.setAlignment(Qt.AlignmentFlag.AlignTop); self.mode_text.setFont(T.f_body(11)); self.mode_text.setStyleSheet(f"color:{T.DIM}")
+        self._mrow = mrow; mv.addLayout(mrow); mv.addWidget(self.btn_explore); mv.addWidget(self.mode_text)
         self._mode_sig = None
-        self.why = QLabel(""); self.why.setWordWrap(True); self.why.setStyleSheet(f"color:{T.DIM}"); self.why.setFont(T.f_body(12))
-        self.status = QLabel("Ready.", self); self.status.setVisible(False); self.status.setWordWrap(True); self.status.setFont(T.f_body(12)); self.status.setStyleSheet(f"color:{T.TXT}")
+        self.why = QLabel(""); self.why.setVisible(False)
+        self.status = QLabel("Ready.", self); self.status.setVisible(False)
+        # --- bottom-right switched card: PRE-FLIGHT (index 0) | MOVE (index 1)
+        from .move_card import MoveCard
         self.preflight = PreflightList()
+        self.move_card = MoveCard(self)
+        self.move_card.layout().setContentsMargins(12, 8, 12, 8)
+        self.btn_tab_pf = QPushButton("PRE-FLIGHT"); self.btn_tab_move = QPushButton("MOVE  (M)")
+        tab_row = QHBoxLayout(); tab_row.setSpacing(6); tab_row.setContentsMargins(0, 0, 0, 0)
+        for tb, idx in ((self.btn_tab_pf, 0), (self.btn_tab_move, 1)):
+            tb.setCheckable(True); tb.setFixedHeight(26); tb.setCursor(Qt.CursorShape.PointingHandCursor)
+            tb.setFont(T.f_label(10))
+            tb.clicked.connect(lambda _=False, i=idx: self._set_right_tab(i))
+            tab_row.addWidget(tb, 1)
+        self.right_stack = QStackedWidget()
+        self.right_stack.setObjectName("flyRightStack")
+        self.right_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        self.right_stack.setStyleSheet(f"#flyRightStack{{background:{T.BG};border:1px solid {T.HAIR};border-radius:6px;}}")
+        self.right_stack.addWidget(self.preflight)
+        self.right_stack.addWidget(self.move_card)
+        self._set_right_tab(0)
         side = _SideCol(); side.setFixedWidth(T.RIGHT_COL_W)
         sl = QVBoxLayout(side); sl.setContentsMargins(0, 0, 0, 0); sl.setSpacing(6)
-        sl.addWidget(self.btn_main); sl.addLayout(row); sl.addWidget(self.why); sl.addWidget(self.height_card); sl.addWidget(self.mode_card); sl.addWidget(self.preflight, 1)
-        self.strip = BottomStrip()
+        sl.addWidget(self.btn_main); sl.addLayout(row); sl.addWidget(self.height_card); sl.addWidget(self.mode_card); sl.addLayout(tab_row); sl.addWidget(self.right_stack, 1)
         self.left, self.side, self.sl = left, side, sl
-        self.body = body = QHBoxLayout(); body.setContentsMargins(24, 16, 24, 16); body.setSpacing(24); body.addLayout(left, 1); body.addWidget(side, 0)
-        left.addWidget(self.strip)                       # 2026-11-24: the readouts sit under the chart; the right column (pre-flight list) runs to the bottom
+        self.body = body = QHBoxLayout(); body.setContentsMargins(14, 10, 14, 10); body.setSpacing(14); body.addLayout(left, 1); body.addWidget(side, 0)
         root = QVBoxLayout(self); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0); root.addLayout(body, 1)
         # --- wiring
         self.btn_main.activated.connect(self.on_main)
         self.btn_disarm.clicked.connect(self.do_disarm)
         self.btn_land.clicked.connect(self.do_land)
-        self.btn_move.clicked.connect(self.open_move)
+        self.move_card.runRequested.connect(self.on_move_run)
+        self.move_card.stopRequested.connect(self.on_move_stop)
         self.height_field.valueChanged.connect(self.on_height)
         self.preflight.row_clicked.connect(self._row_clicked)
         self.set_compact(False)
         self._vtimer = QTimer(self); self._vtimer.setInterval(5); self._vtimer.timeout.connect(self._video_tick)      # a new picture is drawn within 5 ms of its arrival
 
     # --- layout: elastic, with a compact mode for short windows -------------------------------------
-    COMPACT_BELOW = 870                          # of the page's OWN height (the content area), not the window's
+    COMPACT_BELOW = 760                          # of the page's OWN height (the content area), not the window's
 
     def set_compact(self, on: bool) -> None:
         if on == self._compact:
             return
         self._compact = on
-        self.btn_main.setFixedHeight(50 if on else 96)
+        self.btn_main.setFixedHeight(44 if on else 80)
         for b in (self.btn_disarm, self.btn_land):
-            b.setFixedHeight(48 if on else 72)
-        cl = self.height_card.layout(); cl.setContentsMargins(*((16, 6, 16, 6) if on else (24, 16, 24, 16))); cl.setSpacing(2 if on else 8)
-        self.height_card.body.setSpacing(2 if on else 8)
-        self.mode_text.setMinimumHeight(16 if on else 30)
-        ml = self.mode_card.layout(); ml.setContentsMargins(*((16, 6, 16, 6) if on else (24, 16, 24, 16))); ml.setSpacing(2 if on else 8)      # small windows: one row
-        self.mode_card.body.setSpacing(4 if on else 8)
+            b.setFixedHeight(40 if on else 60)
+        cl = self.height_card.layout(); cl.setContentsMargins(*((12, 6, 12, 6) if on else (14, 10, 14, 10))); cl.setSpacing(2 if on else 6)
+        self.height_card.body.setSpacing(2 if on else 6)
+        self.mode_text.setMinimumHeight(14 if on else 18)
+        ml = self.mode_card.layout(); ml.setContentsMargins(*((12, 6, 12, 6) if on else (14, 10, 14, 10))); ml.setSpacing(2 if on else 6)      # small windows: one row
+        self.mode_card.body.setSpacing(4 if on else 6)
         for b in list(self.mode_btns.values()) + [self.btn_explore]: b.set_compact(on)
         self.mode_text.setVisible(not on); self._explore_sig = None; self._mode_sig = None       # re-style / re-label for the new size
         self.preflight.set_compact(on); self.strip.set_compact(on)
-        self.sl.setSpacing(4 if on else 6); self.left.setSpacing(8 if on else 16)
-        self.body.setContentsMargins(24, 6 if on else 16, 24, 6 if on else 16)
+        self.sl.setSpacing(4 if on else 6); self.left.setSpacing(8 if on else 8)
+        self.body.setContentsMargins(14, 6 if on else 10, 14, 6 if on else 10)
         self.updateGeometry()
 
     def resizeEvent(self, e) -> None:
@@ -177,27 +279,27 @@ class FlyPage(QWidget):
         sl = self.sl; m = self.body.contentsMargins()
         side_h = self.height() - m.top() - m.bottom()
         on = bool(self._compact)
-        main0, act0, fld0 = (50, 50, 64) if on else (96, 72, 96)      # compact trimmed 2026-11-21: room for the vision bar under the pages
-        mode_btn0 = 36 if on else 72
-        why_h = self.why.heightForWidth(T.RIGHT_COL_W) + 0 if self.why.isVisibleTo(self) else 0
+        main0, act0, fld0 = (44, 40, 56) if on else (80, 60, 80)
+        mode_btn0 = 38 if on else 56
+        why_h = 0
         n = max(1, len(self.preflight._rows))
-        mode_txt0 = 16 if on else 30
+        mode_txt0 = 14 if on else 18
         cm = self.height_card.layout().contentsMargins(); card_x = cm.top() + cm.bottom() + 20 + self.height_card.layout().spacing()
         mm = self.mode_card.layout().contentsMargins(); mode_x = mm.top() + mm.bottom() + 20 + (1 if on else 3) * self.mode_card.body.spacing()      # the mode card: margins, title, gaps
-        mode_rows = mode_btn0 if on else (mode_btn0 + mode_txt0)                                                                              # ALT | POS | EXPLORE tiles in one row; compact: no text
-        fixed = main0 + act0 + why_h + fld0 + card_x + mode_rows + mode_x + 2 + (6 if not on else 0) + sl.spacing() * (5 if why_h else 4)
-        pf_min = self.preflight.min_height_for(24, False)
+        mode_rows = (2 * mode_btn0) if on else (2 * mode_btn0 + mode_txt0)                                                                     # Row 1: ALT | POS; Row 2: EXPLORE full-width
+        fixed = main0 + act0 + why_h + fld0 + card_x + mode_rows + mode_x + 28 + sl.spacing() * 5
+        pf_min = self.preflight.min_height_for(22, False)
         self.side.min_h = int(fixed + pf_min)
         extra = max(0, side_h - fixed - pf_min)
-        pf_x = min(extra * 0.5, 16 * n + 32); rest = extra - pf_x
-        self.btn_main.setFixedHeight(int(main0 + rest * 0.34))
+        pf_x = min(extra * 0.22, 12 * n + 16); rest = extra - pf_x
+        self.btn_main.setFixedHeight(int(main0 + rest * 0.24))
         for b in (self.btn_disarm, self.btn_land):
-            b.setFixedHeight(int(act0 + rest * 0.24))
-        fh = int(fld0 + rest * 0.26)
+            b.setFixedHeight(int(act0 + rest * 0.14))
+        fh = int(fld0 + rest * 0.30)
         self.height_field.setMinimumSize(300, fh); self.height_field.setMaximumHeight(fh)
-        if not on: self.mode_text.setMinimumHeight(int(mode_txt0 + rest * 0.16))
+        if not on: self.mode_text.setMinimumHeight(int(mode_txt0 + rest * 0.08))
         for b in list(self.mode_btns.values()) + [self.btn_explore]:
-            b.setFixedHeight(int(mode_btn0 + min(10, rest * 0.03)))
+            b.setFixedHeight(int(mode_btn0 + min(24, rest * 0.14)))
 
     # --- live video on the scene (shared VideoSource, same instance as the VIDEO tab) ---------------------
     def showEvent(self, e) -> None:
@@ -252,10 +354,18 @@ class FlyPage(QWidget):
         self.scene.set_frame(img)
         src.note_shown(t_read)                                   # display delay for the health line (Video page)
 
+    def _style_phase(self, mp: str) -> None:
+        m = str(mp).lower()
+        tone = T.RED if "fault" in m else T.AMB if "land" in m else T.ACC if m in ("holding", "climbing", "takeoff", "armed") else T.DIM
+        if tone != self._phase_style:
+            self._phase_style = tone
+            bdr = tone if tone != T.DIM else T.HAIR2
+            self.phase_lbl.setStyleSheet(f"background:{T.PANEL};color:{tone};border:1px solid {bdr};border-radius:4px;padding:1px 8px;")
+
     def _video_room(self, live: bool) -> None:
-        """A live FPV picture gets more of the page (55 %) than the placeholder scene (38 %); the height plot keeps the rest."""
+        """Give Video/Map 72 % of the left column and the compact height strip 28 %."""
         if live != getattr(self, "_video_big", None):
-            self._video_big = live; self.left.setStretch(0, 55); self.left.setStretch(1, 45)      # the map shares the row: it keeps its room with or without video
+            self._video_big = live; self.left.setStretch(0, 72); self.left.setStretch(1, 28)
 
     @property
     def director(self):
@@ -296,50 +406,61 @@ class FlyPage(QWidget):
             if not res.ok:
                 self.height_field.set_value(self.director.state().target_m)
 
+    def _set_status(self, msg: str) -> None:
+        self.status.setText(msg)
+        if hasattr(self.win, "say"):
+            self.win.say(msg)
+
+    def _set_right_tab(self, idx: int) -> None:
+        self.right_stack.setCurrentIndex(idx)
+        for i, tb in ((0, self.btn_tab_pf), (1, self.btn_tab_move)):
+            on = i == idx
+            tb.setChecked(on)
+            tb.setStyleSheet(
+                f"QPushButton{{background:{T.PANEL if on else 'transparent'};color:{T.ACC if on else T.DIM};"
+                f"border:1px solid {T.ACC if on else T.HAIR2};border-radius:4px;padding:0px 8px;}}"
+                f"QPushButton:hover{{border-color:{T.ACC};}}"
+            )
+
     def on_mode(self, mode: str) -> None:
         res = self.director.set_mode(mode)
         if res.ok:
-            self.status.setText(res.message)               # the description sits once, under the MODE buttons
+            self._set_status(res.message)
             if self._mode_sig and self._mode_sig[0] != mode and mode in self.mode_btns:
                 from PyQt6.QtCore import QTimer
                 b = self.mode_btns[mode]; b.set_pending(True); QTimer.singleShot(3000, lambda b=b: b.set_pending(False))     # outline until the FC reports (or 3 s)
         else:
             self.say(res)
 
-    # --- MOVE: scripted relative legs (forward m / right m, editable), a floating window so the FLY layout stays as it is -------------------------------------
-    def _move_win(self):
-        if getattr(self, "_mw", None) is None:
-            from PyQt6.QtWidgets import QDialog, QVBoxLayout
-            from .move_card import MoveCard
-            dlg = QDialog(self); dlg.setWindowTitle("Scripted move"); dlg.setModal(False)
-            lay = QVBoxLayout(dlg); lay.setContentsMargins(8, 8, 8, 8); self.move_card = MoveCard(dlg); lay.addWidget(self.move_card)
-            self.move_card.runRequested.connect(self.on_move_run); self.move_card.stopRequested.connect(self.on_move_stop)
-            self._mw = dlg
-        return self._mw
-
+    # --- MOVE: inline in the right-column stack (no floating dialog) -------------------------------------
     def open_move(self) -> None:
-        w = self._move_win(); w.show(); w.raise_(); w.activateWindow()
+        self._set_right_tab(1)
 
     def on_move_run(self, legs, speed) -> None:
         res = self.director.move(legs, speed)
-        if res.ok: self.move_card.remember(); self.status.setText(res.message)
+        if res.ok: self.move_card.remember(); self._set_status(res.message)
         else: self.say(res)
 
     def on_move_stop(self) -> None:
-        self.status.setText(self.director.move_stop().message)
+        self._set_status(self.director.move_stop().message)
 
     def _refresh_move(self, ph: str) -> None:
         au = self.win.model.core.autonomy; st = au.move_status() if hasattr(au, "move_status") else {"active": False, "text": ""}
         can = ph == "holding" and not getattr(au, "explore", False) and not getattr(au, "explore_pending", False)
-        self.btn_move.set_enabled_with_reason(can or st["active"], "" if (can or st["active"]) else "Not connected" if ph == "disconnected" else "Available when holding")
-        self.btn_move.set_label("\u25cf MOVE" if st["active"] else "MOVE")
-        if getattr(self, "_mw", None) is not None: self.move_card.set_state(can, st["active"], st["text"])
+        self.btn_tab_move.setText("\u25cf MOVE  (M)" if st["active"] else "MOVE  (M)")
+        self.move_card.set_state(can, st["active"], st["text"])
+        if ph != self._last_phase:
+            if ph == "holding" and not getattr(au, "explore", False):
+                self._set_right_tab(1)
+            elif ph in ("ready", "landed", "disconnected"):
+                self._set_right_tab(0)
+            self._last_phase = ph
 
     def on_explore(self) -> None:
         au = self.win.model.core.autonomy
         on = not (getattr(au, "explore", False) or getattr(au, "explore_pending", False))      # a second click cancels a queued EXPLORE too
         res = self.director.explore(on)
-        self.say(res) if not res.ok else self.status.setText(res.message)
+        self.say(res) if not res.ok else self._set_status(res.message)
         self._explore_sig = None
 
     def _refresh_explore(self, ph: str) -> None:
@@ -406,10 +527,7 @@ class FlyPage(QWidget):
             self.btn_main.set_enabled_with_reason(True); self.btn_main.set_hint(f"PRESS AND HOLD {default_hold_ms() / 1000:.1f} s  \u00b7  OR HOLD A")
         else:
             self.btn_main.set_enabled_with_reason(False, why or "Not available")
-        wsig = (why, ph == 'armed')
-        self.why.setText(why); self.why.setVisible(bool(why))
-        if wsig != getattr(self, '_wsig', None):
-            self._wsig = wsig; self._fit_side()
+        self.why.setText(why)
         self.btn_disarm.set_enabled_with_reason(ph == "armed", "" if ph == "armed" else "Not connected" if ph == "disconnected" else "Available once armed")
         self.btn_land.set_enabled_with_reason(ph in LAND_PHASES, "" if ph in LAND_PHASES else "Not connected" if ph == "disconnected" else "Available in flight")
         self.height_field.set_enabled_state(ph != "disconnected" and ph != "fault")
@@ -441,7 +559,9 @@ class FlyPage(QWidget):
         self.scene.set_values(z or 0.0, hdg, vz)
         flying = ph in FLYING_PHASES
         mp = st.mission_phase
+        self._style_phase(mp)
         self.phase_lbl.setText(f"PHASE  {str(mp).upper().replace('_', '-')}   {mmss(st.phase_elapsed_s)}")
+        self.phase_lbl.adjustSize()
         if live:
             self.plot.push(time.monotonic() - self._t0, st.target_m if flying else 0.0, z, rng)
         f = lambda x, spec: "—" if x is None else format(x, spec)

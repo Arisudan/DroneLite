@@ -56,7 +56,7 @@ class MainWindow(QMainWindow):
         self.banner = QLabel(""); self.banner.setWordWrap(True)
         self.banner.setStyleSheet(f"background:{T.RED};color:#ffffff;padding:6px 24px;font-weight:700")
         self.banner.setVisible(False); v.addWidget(self.banner)
-        self.status_line = QLabel(""); self.status_line.setObjectName("statusLine"); self.status_line.setContentsMargins(24, 4, 24, 0); self.status_line.setVisible(False)
+        self.status_line = QLabel(""); self.status_line.setObjectName("statusLine"); self.status_line.setContentsMargins(24, 2, 24, 2); self.status_line.setFixedHeight(22)
         v.addWidget(self.status_line)
         self.stack = QStackedWidget(); v.addWidget(self.stack, 1)
         from .vision_bar import VisionBar
@@ -298,12 +298,12 @@ class MainWindow(QMainWindow):
     def say(self, text: str, level: str = "ok") -> None:
         """One global status line under the header, any page may use it. Cleared after 12 s."""
         col = {"ok": T.TXT, "warn": T.AMB, "err": T.RED}.get(level, T.TXT)
-        self.status_line.setText(text); self.status_line.setVisible(bool(text)); self.status_line.setStyleSheet(f"color:{col};font-weight:700")
+        self.status_line.setText(text); self.status_line.setStyleSheet(f"color:{col};font-weight:700")
         self.status_line.setToolTip(text)
         self._say_timer.start(12000) if text else self._say_timer.stop()
 
     def _clear_say(self) -> None:
-        self.status_line.setText(""); self.status_line.setVisible(False)
+        self.status_line.setText("")
 
     def _refresh_chips(self, s: dict) -> None:
         d = self.model.core.director.state()

@@ -63,7 +63,8 @@ class FlyLayoutTest(unittest.TestCase):
             self.assertEqual(f.strip.height(), STRIP_H_COMPACT if f._compact else STRIP_H)
             self.assertLessEqual(bot(f.strip) + 1, f.height(), f"{W}x{H}: strip clipped")
             self.assertLessEqual(f.strip.mapTo(w, f.strip.rect().bottomLeft()).y() + 1, w.height())
-            self.assertLessEqual(abs(bot(f.preflight) - bot(f.strip)), 12, f"{W}x{H}: right column {bot(f.preflight)} vs strip {bot(f.strip)}")   # 2026-11-24: the pre-flight list runs to the bottom, level with the readout strip
+            self.assertLess(f.strip.y(), f.stage.y(), f"{W}x{H}: strip should sit above Video/Map stage")
+            self.assertLessEqual(abs(bot(f.preflight) - bot(f.plot)), 12, f"{W}x{H}: right column {bot(f.preflight)} vs plot {bot(f.plot)}")
             self.assertGreaterEqual(f.plot.height(), 140)
             self.assertFalse([c for c in f.findChildren(QScrollArea) if c.isVisible()])
             self.assertEqual(f._compact, f.height() < f.COMPACT_BELOW)
@@ -82,6 +83,37 @@ class FlyLayoutTest(unittest.TestCase):
             time.sleep(0.05)
         f._video_tick(); self.assertTrue(f.scene.has_frame()); self.assertEqual(f.scene.video_tag(), "")
         src.stop(); f._video_tick(); self.assertFalse(f.scene.has_frame()); self.assertEqual(f.scene.video_tag(), "VIDEO OFF")
+
+    def test_video_map_pip_swap(self):
+        from PyQt6.QtCore import QPointF, Qt
+        from PyQt6.QtGui import QMouseEvent
+        from PyQt6.QtCore import QEvent
+        w = self.w; w.resize(1600, 900); w.goto("FLY"); _spin()
+        st = w.fly.stage
+        self.assertFalse(st.main_is_map)
+        self.assertEqual(w.fly.scene.size(), st.size())
+        self.assertLess(w.fly.flymap.width(), st.width())
+        self.assertFalse(w.fly.flymap.bar.isVisible())
+        # clicking the small top-right PiP swaps map to full size and video to PiP
+        ev = QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(10, 10), QPointF(10, 10), Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        st.eventFilter(w.fly.flymap, ev)
+        self.assertTrue(st.main_is_map)
+        self.assertEqual(w.fly.flymap.size(), st.size())
+        self.assertLess(w.fly.scene.width(), st.width())
+        self.assertTrue(w.fly.flymap.bar.isVisible())
+        # clicking the swap button swaps back
+        st.swap_btn.click()
+        self.assertFalse(st.main_is_map)
+        self.assertEqual(w.fly.scene.size(), st.size())
+
+    def test_inline_preflight_move_stack(self):
+        w = self.w; w.resize(1366, 768); w.goto("FLY"); _spin()
+        f = w.fly
+        self.assertEqual(f.right_stack.currentIndex(), 0)
+        f.open_move()
+        self.assertEqual(f.right_stack.currentIndex(), 1)
+        f.btn_tab_pf.click()
+        self.assertEqual(f.right_stack.currentIndex(), 0)
 
 
 if __name__ == "__main__":

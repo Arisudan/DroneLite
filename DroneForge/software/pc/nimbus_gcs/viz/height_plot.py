@@ -31,7 +31,7 @@ class HeightPlot(QWidget):
         self._win = float(window)
         self._buf: deque = deque(maxlen=60000)     # (t, target, actual, range)
         self._plan: list = []                       # optional planned target [(t, v)], drawn dashed behind the live series
-        self.setMinimumHeight(160)
+        self.setMinimumHeight(145)
 
     def plot_margins(self) -> tuple[int, int]:
         return (self.LEFT, self.RIGHT)

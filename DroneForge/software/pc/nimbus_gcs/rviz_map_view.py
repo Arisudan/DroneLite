@@ -162,12 +162,18 @@ class RvizMapView(QWidget):
             st = "waiting for the map stream (map.sh / sim.sh start)" if (c is None or c.state != "connected") else "waiting for RTAB-Map's first map: take off"
         else:
             st = ""
+        pip = self.width() < 340
         if st:
             p.setPen(QColor(T.AMB) if self._rst_state.startswith("failed") else QColor(220, 220, 220))
-            p.drawText(QRectF(12, 14, self.width() - self.bar.width() - 36, 20), Qt.AlignmentFlag.AlignLeft, st)
-        p.setPen(QColor(220, 220, 220))
-        p.drawText(QRectF(10, self.height() - 22, self.width() - 20, 18), Qt.AlignmentFlag.AlignLeft,
-                   "wheel zoom · left drag rotate · middle / shift+left move · right drag zoom · double click reset")
+            if pip:
+                short = "MAP · offline" if (c is None or c.state != "connected") else "MAP · waiting"
+                p.drawText(QRectF(38, 8, self.width() - 46, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, short)
+            else:
+                p.drawText(QRectF(12, 14, self.width() - self.bar.width() - 36, 20), Qt.AlignmentFlag.AlignLeft, st)
+        if not pip:
+            p.setPen(QColor(220, 220, 220))
+            p.drawText(QRectF(10, self.height() - 22, self.width() - 20, 18), Qt.AlignmentFlag.AlignLeft,
+                       "wheel zoom · left drag rotate · middle / shift+left move · right drag zoom · double click reset")
 
     def _axes(self, p: QPainter, x: float, y: float, yaw: float, length: float = 0.3) -> None:
         for col, ang in ((QColor(255, 0, 0), yaw), (QColor(0, 255, 0), yaw + math.pi / 2)):            # RViz TF axes: x red, y green

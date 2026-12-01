@@ -31,7 +31,9 @@ class FrameShare:
         except FileNotFoundError:
             pass
         self.shm = shared_memory.SharedMemory(name=SHM_NAME, create=True, size=HDR + MAX_W * MAX_H * 3)
-        self.buf = self.shm.buf; self.get_frame = get_frame; self.seq = 0; self._stop = threading.Event(); self._last_t = 0.0; self.frames = 0
+        self.buf = self.shm.buf; self.get_frame = get_frame; self.seq = 0; self._stop = threading.Event(); self._last_t = 0.0; self.frames = 0; self._closed = False
+        import atexit
+        atexit.register(self.close)
         threading.Thread(target=self._run, name="map-frame-share", daemon=True).start()
 
     def _run(self) -> None:
@@ -58,8 +60,18 @@ class FrameShare:
             return False
 
     def close(self) -> None:
+        if getattr(self, "_closed", False):
+            return
+        self._closed = True
         self._stop.set(); time.sleep(0.06)
-        try: self.shm.close(); self.shm.unlink()
+        try:
+            if getattr(self, "buf", None) is not None:
+                self.buf.release()
+                self.buf = None
+        except Exception: pass                                            # noqa: BLE001
+        try: self.shm.close()
+        except Exception: pass                                            # noqa: BLE001
+        try: self.shm.unlink()
         except Exception: pass                                            # noqa: BLE001
 
 

@@ -133,14 +133,34 @@ class SceneView(QWidget):
         p.setPen(QPen(col("#FFFFFF", 120), 1)); mx, my = round(W / 2) + .5, round(H / 2) + .5
         for a, b in ((-24, -10), (10, 24)):
             p.drawLine(QPointF(mx + a, my), QPointF(mx + b, my)); p.drawLine(QPointF(mx, my + a), QPointF(mx, my + b))
-        # HUD
-        lf, nf, uf = T.f_label(11), T.f_l(40), T.f_body(13)
-        draw_text(p, 24, 28, "ALT", lf, LABEL_C); w = draw_text(p, 24, 68, f"{self._alt:.2f}", nf, T.TXT); draw_text(p, 24 + w + 6, 68, "m", uf, LABEL_C)
-        draw_text(p, W - 24, 28, "HDG", lf, LABEL_C, "r"); draw_text(p, W - 24, 68, f"{self._hdg:03.0f}°", nf, T.TXT, "r")
-        vs = f"{self._vs:+.2f}"; vw = text_w(vs, nf); uw = text_w("m/s", uf); x0 = W - 24 - (22 + vw + 6 + uw)
-        draw_text(p, x0, H - 67, "V/S", lf, LABEL_C)
-        icon_arrow(p, x0 + 7, H - 37, T.TXT, up=self._vs >= 0)
-        draw_text(p, x0 + 22, H - 23, vs, nf, T.TXT); draw_text(p, x0 + 22 + vw + 6, H - 23, "m/s", uf, LABEL_C)
+        # HUD (scaled/hidden in small PiP so it never overflows; backed by dark pills so it reads over bright video)
+        if W < 340 or H < 180:
+            p.fillRect(QRectF(8, H - 24, 54, 16), col(T.BG, 185))
+            draw_text(p, 14, H - 12, "VIDEO", T.f_label(9), T.DIM)
+        else:
+            sz = 28 if H < 340 else 36
+            lf, nf, uf = T.f_label(10), T.f_l(sz), T.f_body(12)
+            # ALT (top-left)
+            alt_s = f"{self._alt:.2f}"
+            aw = text_w(alt_s, nf) + text_w("m", uf) + 30
+            p.setPen(QPen(col(T.HAIR2, 180), 1)); p.setBrush(col(T.BG, 185))
+            p.drawRoundedRect(QRectF(14, 10, max(108, aw), sz + 26), 6, 6)
+            draw_text(p, 22, 24, "ALT", lf, LABEL_C); w = draw_text(p, 22, 24 + sz - 2, alt_s, nf, T.TXT); draw_text(p, 22 + w + 5, 24 + sz - 2, "m", uf, LABEL_C)
+            # HDG (top-center, clear of top-right PiP)
+            hdg_s = f"{self._hdg:03.0f}\u00b0"
+            hw = max(92, text_w(hdg_s, nf) + 24); hx = (W - hw) / 2
+            p.setPen(QPen(col(T.HAIR2, 180), 1)); p.setBrush(col(T.BG, 185))
+            p.drawRoundedRect(QRectF(hx, 10, hw, sz + 26), 6, 6)
+            draw_text(p, W / 2, 24, "HDG", lf, LABEL_C, "c"); draw_text(p, W / 2, 24 + sz - 2, hdg_s, nf, T.TXT, "c")
+            # V/S (bottom-right)
+            vs = f"{self._vs:+.2f}"; vw = text_w(vs, nf); uw = text_w("m/s", uf)
+            bw = 22 + vw + 6 + uw + 20; bx = W - 14 - bw; by = H - 12 - (sz + 26)
+            p.setPen(QPen(col(T.HAIR2, 180), 1)); p.setBrush(col(T.BG, 185))
+            p.drawRoundedRect(QRectF(bx, by, bw, sz + 26), 6, 6)
+            x0 = bx + 10
+            draw_text(p, x0, by + 14, "V/S", lf, LABEL_C)
+            icon_arrow(p, x0 + 7, by + 14 + sz // 2 + 2, T.TXT, up=self._vs >= 0)
+            draw_text(p, x0 + 22, by + 14 + sz - 2, vs, nf, T.TXT); draw_text(p, x0 + 22 + vw + 6, by + 14 + sz - 2, "m/s", uf, LABEL_C)
         p.setClipping(False); p.setPen(QPen(col("#FFFFFF", 22), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawPath(self._rr(W, H)); p.end()
 

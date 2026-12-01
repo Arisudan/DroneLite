@@ -6,7 +6,7 @@ import math
 import time
 
 from PyQt6.QtCore import QTimer, Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget
 
 from . import theme as T
 from .vision_engine import ENGINES, LABELS, VisionProcess
@@ -31,18 +31,23 @@ class VisionBar(QWidget):
         super().__init__()
         self.win = win; self.setObjectName("visionBar")
         self.engine = VisionProcess(lambda: get_source(win).latest_with_time())      # the models run in their own process: the video and the GUI stay at 30 fps
-        h = QHBoxLayout(self); h.setContentsMargins(24, 6, 24, 6); h.setSpacing(10)
-        lab = QLabel("VISION"); lab.setFont(T.f_label(10)); lab.setStyleSheet(f"color:{T.DIM};letter-spacing:2px"); h.addWidget(lab); h.addSpacing(6)
+        outer = QHBoxLayout(self); outer.setContentsMargins(14, 2, 14, 8); outer.setSpacing(0)
+        box = QFrame(self); box.setObjectName("visionBox")
+        box.setStyleSheet(f"#visionBox {{ background:{T.PANEL}; border:1px solid {T.HAIR}; border-radius:6px; }}")
+        outer.addWidget(box)
+        h = QHBoxLayout(box); h.setContentsMargins(16, 8, 16, 8); h.setSpacing(12)
+        lab = QLabel("VISION"); lab.setFont(T.f_label(10)); lab.setStyleSheet(f"color:{T.DIM};letter-spacing:2px"); h.addWidget(lab); h.addSpacing(8)
         self.btns = {}
         for k in ENGINES:
-            b = QPushButton(LABELS[k]); b.setCheckable(True); b.setFixedHeight(30); b.setMinimumWidth(78); b.setFont(T.f_body(12)); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setToolTip(TIPS[k])
+            b = QPushButton(LABELS[k]); b.setCheckable(True); b.setFixedHeight(36); b.setMinimumWidth(92); b.setFont(T.f_body(12)); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setToolTip(TIPS[k])
             b.toggled.connect(lambda on, kk=k: self._toggle(kk, on)); self.btns[k] = b; h.addWidget(b)
-        self.name = QLineEdit(); self.name.setPlaceholderText("name"); self.name.setFixedWidth(120); self.name.setFixedHeight(30)
-        self.btn_enroll = QPushButton("Save face"); self.btn_enroll.setFixedHeight(30); self.btn_enroll.clicked.connect(self._enroll)
+        self.name = QLineEdit(); self.name.setPlaceholderText("name"); self.name.setFixedWidth(120); self.name.setFixedHeight(34)
+        self.btn_enroll = QPushButton("Save face"); self.btn_enroll.setFixedHeight(34); self.btn_enroll.clicked.connect(self._enroll)
         h.addWidget(self.name); h.addWidget(self.btn_enroll)
         self.note = QLabel(""); self.note.setFont(T.f_body(11)); self.note.setStyleSheet(f"color:{T.DIM}"); self.note.setMinimumWidth(200)
         h.addWidget(self.note, 1)
-        self.setStyleSheet(f"#visionBar {{ background:{T.PANEL}; border-top:1px solid {T.HAIR}; }}")
+        self.setMinimumHeight(62)
+        self.setStyleSheet(f"#visionBar {{ background:{T.BG}; }}")
         self._style(); self._t_calm = None; self._t_hold = None; self._auto_vo = False; self._last_aid = 0.0; self.aid_sent = 0; self._msg = ""; self.aid_fw = AidSupport()      # does this FC firmware take the aid (v4.7 ST)? asked of the FC
         self._timer = QTimer(self); self._timer.timeout.connect(self._tick); self._timer.start(int(1000 / AID_HZ))
 
@@ -56,8 +61,9 @@ class VisionBar(QWidget):
     def _style(self) -> None:
         for k, b in self.btns.items():
             on = b.isChecked(); b.setText(("● " if on else "") + LABELS[k])
-            b.setStyleSheet(f"QPushButton{{background:{T.ACC if on else 'transparent'};color:{T.ON_ACC if on else T.TXT};border:1px solid {T.ACC if on else T.HAIR2};"
-                            f"border-radius:6px;padding:0 14px;font-weight:{700 if on else 400};}}")
+            b.setStyleSheet(f"QPushButton{{background:{T.ACC if on else T.BG};color:{T.ON_ACC if on else T.TXT};border:1px solid {T.ACC if on else T.HAIR2};"
+                            f"border-radius:6px;padding:0 18px;font-weight:{700 if on else 400};}}"
+                            f"QPushButton:hover{{border-color:{T.ACC};}}")
         face = self.btns["face"].isChecked(); self.name.setVisible(face); self.btn_enroll.setVisible(face)
 
     # ---- 10 Hz: status line + the VO position aid for the FC
