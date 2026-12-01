@@ -62,6 +62,7 @@ class MoveTracker:
         self.legs: List[Leg] = ok; self.speed = float(speed_mps); self.accel = accel
         self.prof = SpeedProfile(accel, jerk)
         self.i = 0; self.dx = self.dy = 0.0                                          # distance flown on this leg (forward, right), m
+        self.cmd_dist = 0.0                                                          # commanded distance on this leg (m), bounds under-reading EKF
         self.state = "running"; self.reason = ""
         self._t_last_feed: Optional[float] = None; self._t_last_step: Optional[float] = None; self._t_leg0: Optional[float] = None
         self._t_hold0: Optional[float] = None; self._t_stale0: Optional[float] = None; self._v = (0.0, 0.0)
@@ -109,17 +110,20 @@ class MoveTracker:
         limit_s = 1.8 * l.length_m / max(self.speed, 0.05) + 4.0                         # cap leg duration so an under-reading EKF cannot let a leg run far past its distance
         if now - self._t_leg0 > limit_s:
             self._fail(f"leg {self.i + 1} took more than {limit_s:.0f} s (is the FC velocity mode on? firmware v4.9)"); return 0.0, 0.0
-        if d <= self.TOL_M:                                                            # leg end: stand still, then the next leg
+        ekf_dist = math.hypot(self.dx, self.dy)
+        done_leg = d <= self.TOL_M or (ekf_dist >= 0.25 * l.length_m and self.cmd_dist >= 1.15 * l.length_m)
+        if done_leg:                                                                   # leg end: stand still, then the next leg
             self.prof.v = 0.0; self.prof.a = 0.0
             if self._t_hold0 is None: self._t_hold0 = now
             if now - self._t_hold0 >= self.HOLD_S:
                 self._t_hold0 = None
                 if self.i + 1 >= len(self.legs): self.state = "done"; return 0.0, 0.0
-                self.i += 1; self.dx = self.dy = 0.0; self._t_leg0 = now
+                self.i += 1; self.dx = self.dy = 0.0; self.cmd_dist = 0.0; self._t_leg0 = now
             return 0.0, 0.0
         self._t_hold0 = None
         v_t = min(self.speed, math.sqrt(2.0 * self.accel * max(0.0, d - 0.04)))         # brake so that the profile reaches zero at the end
         v_ref = self.prof.step(v_t, dt)
+        self.cmd_dist += v_ref * dt
         return v_ref * ex / d, v_ref * ey / d
 
 

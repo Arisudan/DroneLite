@@ -437,6 +437,9 @@ class FlyPage(QWidget):
         self._set_right_tab(1)
 
     def on_move_run(self, legs, speed) -> None:
+        vb = getattr(self.win, "vision_bar", None)
+        if vb is not None and "depth" in getattr(vb, "btns", {}) and not vb.btns["depth"].isChecked():
+            vb.btns["depth"].setChecked(True)                                      # ensure Depth Anything 3 obstacle brake is active during MOVE
         res = self.director.move(legs, speed)
         if res.ok: self.move_card.remember(); self._set_status(res.message)
         else: self.say(res)

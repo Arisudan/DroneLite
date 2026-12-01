@@ -248,4 +248,15 @@ Why: roam.py control="lqr" outputs TILT-ANGLE sticks from a PC lateral LQR (tune
 - `nimbus_core/moves.py`: tightened leg timeout `limit_s` from `4.0 * L / speed + 6.0` to `1.8 * L / speed + 4.0`.
 - `nimbus_gcs/vision_bar.py`, `rviz_map_view.py`, `main_window.py`: added **`MAP`** toggle button in `VisionBar` (and `Stop Map` in `RvizMapView.bar`) to start/stop `map.sh` directly from the GCS without a second terminal, plus auto-stop on `MainWindow.closeEvent` when started by the GCS.
 - Tests: `test_moves.py -k depth_obstacle` (1 passed in 0.22s; 9 other `test_moves.py` tests passed prior to the 1-line test clock fix); `test_fly_layout.py`, `test_ui_2026_11_24.py`, `test_pages_b.py` (15 passed in 9.55s).
+
+## 6x (2026-12-01) first real-drone `EXPLORE` flight on the RTX 5090 laptop
+- Session `20261201_183204_hold.csv` + `LOG00001..00003_053000_2.BFL` (flown on the RTX 5090 laptop, `v4.9`):
+  - **Flight 1 (`LOG00001_2`):** `EXPLORE` queued during climb and ran **~40 s** (`t=53.6–93.3 s`) with `real_explore.py` live (`steer_hz` up to `21.0 Hz`, `steer_senders = 1`), sending `-0.150..+0.225 m/s` fwd and `-0.192..+0.168 m/s` right; height `0.30–0.72 m`, `roll/pitch rate <= 4 deg/s`, EKF speed `0.150 m/s` rms (max `0.43 m/s`) until `SAFE`.
+  - **Flight 2 (`LOG00002_2`):** clean `POS HOLD` hover at `0.47 m` (`EKF speed 0.096 m/s` rms).
+  - **Flight 3 (`LOG00003_2`):** `MOVE` (`+1.00 m fwd / +0.50 m right @ 0.15 m/s`) ran `13.1 s` until `SAFE` (EKF `vfwd` mean `+0.068 m/s`, `max +0.560 m/s`). `FREESPAC.E` freed by `df.py logs --free` so the FC rebuilds a fresh SD log reserve at next boot.
+
+## 6y (2026-12-01) `MOVE` commanded-distance cap + auto-enable `DEPTH` on `RUN MOVE`
+- `nimbus_core/moves.py`: `MoveTracker` now tracks `cmd_dist` (commanded speed integral) and finishes a leg when `d <= TOL_M` OR `(ekf_dist >= 0.25 * leg_len and cmd_dist >= 1.15 * leg_len)` so an under-reading EKF (`+0.068 m/s` vs `+0.15 m/s` in Flight 3) still stops near the commanded distance instead of running until timeout.
+- `nimbus_gcs/fly_page.py`: `on_move_run()` automatically enables `DEPTH` in `VisionBar` if it is off, ensuring the `< 0.80 m` Depth Anything 3 obstacle brake is always active during `MOVE`.
+- Tests (`test_moves.py` excluding sim-lib test, + `test_fly_layout.py`): 16 passed in 47.20s.
 - Tests (`test_fly_layout.py`, `test_ui_2026_11_24.py`, `test_pages_b.py`, `test_flight_keys.py`): 17 passed in 11.95s.

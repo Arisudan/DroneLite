@@ -74,6 +74,12 @@ class TestTracker(unittest.TestCase):
         tr = MV.MoveTracker([(1.0, 0.0)], 0.15); tr.feed(0.0, 0.0, 0.0); tr.step(0.02); tr.cancel("operator")
         self.assertEqual(tr.state, "failed"); self.assertEqual(tr.step(0.04), (0.0, 0.0))
 
+    def test_under_reading_ekf_stops_via_commanded_distance_cap(self):
+        tr = MV.MoveTracker([(1.0, 0.0)], 0.15)
+        _t, _m, track = _fly(tr, vscale=0.4)                                       # EKF reads 60% low (like real floor); must still finish cleanly near 1.15 m
+        self.assertEqual(tr.state, "done")
+        self.assertAlmostEqual(sum(v * 0.02 for _, v, _r in track), 1.15, delta=0.15)
+
 
 @unittest.skipUnless(M.lib_path() and os.path.exists(V49), "simulator library missing")
 class TestMoveThroughTheGcsSimulator(unittest.TestCase):
