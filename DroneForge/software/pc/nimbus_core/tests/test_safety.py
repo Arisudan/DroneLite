@@ -79,9 +79,25 @@ class TestBattery(unittest.TestCase):
 class TestSensorsAndLink(unittest.TestCase):
     def test_ceiling_requests_landing_once(self):
         m = mon(); m.feed_range(1.0, 3.2); m.feed_range(1.05, 3.2); self.assertEqual(m.check(1.05, True), [])      # two frames above the ceiling are not enough (a single spike must not land the drone)
-        m.feed_range(1.08, 0.5); m.feed_range(1.09, 3.2); m.feed_range(1.1, 3.2); self.assertEqual(m.check(1.1, True), [])   # a good frame in between restarts the count
+        m.feed_range(1.08, 2.9); m.feed_range(1.09, 3.2); m.feed_range(1.1, 3.2); self.assertEqual(m.check(1.1, True), [])   # a good frame in between restarts the count
         m.feed_range(1.12, 3.2); self.assertEqual(m.check(1.12, True)[0].code, "ceiling"); self.assertEqual(m.land_request, "ceiling")
         m.feed_range(1.2, 3.3); self.assertEqual(m.check(1.2, True), [])
+
+    def test_sudden_upward_range_jump_ignored_for_ceiling(self):
+        m = mon(max_height_m=1.5, ceiling_jump_m=0.5)
+        m.feed_range(1.0, 0.55)
+        for i in range(5):
+            t = 1.1 + i * 0.1
+            m.feed_range(t, 2.5)                                             # sudden +1.95 m jump repeated: must not trigger ceiling
+            self.assertEqual(m.check(t, True), [])
+        self.assertIsNone(m.land_request)
+        m.feed_range(1.6, 0.58)                                              # back to normal height
+        for i, h in enumerate((0.9, 1.3, 1.6, 1.65, 1.7)):                   # genuine gradual climb above 1.5 m ceiling
+            t = 1.7 + i * 0.1
+            m.feed_range(t, h)
+            ev = m.check(t, True)
+        self.assertEqual([e.code for e in ev], ["ceiling"])
+        self.assertEqual(m.land_request, "ceiling")
 
     def test_lost_range_while_flying_lands_but_not_on_the_ground(self):
         m = mon(); m.feed_range(1.0, 0.5); m.feed_link(2.5, 100)

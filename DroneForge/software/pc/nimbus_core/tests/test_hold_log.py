@@ -33,6 +33,22 @@ class TestHoldLog(unittest.TestCase):
         for i in range(30): t[0] += 0.1; hl.sample(Controls())
         hl.close(); self.assertLessEqual(len(list(csv.reader(open(hl.path)))), 14)
 
+    def test_range_age_column(self):
+        from nimbus_core import topics as T
+        d = tempfile.mkdtemp(); core = NimbusCore(); core.connect_sim(); self.addCleanup(core.disconnect)
+        t = [1.0]; hl = HoldLog(core, d, clock=lambda: t[0])
+        hl.sample(Controls(arm=True))                                        # before any optrange telemetry
+        t[0] = 1.2; core.bus.publish(T.TELEMETRY, ("optrange", {"distance_m": 0.52}))
+        hl.sample(Controls(arm=True))                                        # fresh optrange -> age 0.0
+        t[0] = 1.65; hl.sample(Controls(arm=True))                           # 0.45 s later -> age 0.45
+        hl.close()
+        rows = list(csv.reader(open(hl.path)))
+        r0, r1, r2 = [dict(zip(COLS, row)) for row in rows[1:]]
+        self.assertIn("range_age_s", COLS)
+        self.assertEqual(r0["range_age_s"], "")
+        self.assertEqual(float(r1["range_age_s"]), 0.0)
+        self.assertAlmostEqual(float(r2["range_age_s"]), 0.45, delta=0.01)
+
 
 if __name__ == "__main__":
     unittest.main()

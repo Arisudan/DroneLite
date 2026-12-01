@@ -12,7 +12,7 @@ from typing import Optional
 
 COLS = ["t_s", "source", "phase", "fc_armed", "fc_mode", "explore", "sent_arm", "sent_height_us", "sent_mode_us", "sent_aid_fwd_us", "sent_aid_right_us", "sent_aid_valid_us",
         "core_aid_fwd_m", "core_aid_right_m", "core_aid_age_s", "fc_ch5_us", "fc_height_us", "fc_mode_us", "fc_aid_fwd_us", "fc_aid_right_us", "fc_aid_valid_us", "fc_rc_age_s",
-        "fc_vfwd_mps", "fc_vright_mps", "range_m", "pitch_deg", "roll_deg", "vo_anchor", "vo_fresh_aid", "vo_text", "vo_state", "vo_hz", "vo_msg", "mode_tile", "safety_latch", "events",
+        "fc_vfwd_mps", "fc_vright_mps", "range_m", "range_age_s", "pitch_deg", "roll_deg", "vo_anchor", "vo_fresh_aid", "vo_text", "vo_state", "vo_hz", "vo_msg", "mode_tile", "safety_latch", "events",
         "sent_vel_fwd_mps", "sent_vel_right_mps", "fc_ch12_us", "fc_ch16_us", "steer_hz", "steer_senders"]
 DEFAULT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "docs", "status_logs", "hold_live")
 
@@ -25,7 +25,7 @@ class HoldLog:
     def __init__(self, core, directory: Optional[str] = None, clock=time.monotonic) -> None:
         self.core, self.dir, self.clock = core, os.path.abspath(directory or os.environ.get("DF_HOLD_LOG_DIR") or DEFAULT_DIR), clock
         self.explicit = directory is not None          # the real log folder is written only by a live radio session (tests, the simulator and the bench do not litter it)
-        self.f = None; self.w = None; self.path: Optional[str] = None; self.t0 = 0.0; self._last = 0.0; self.rows = 0; self.last: dict = {}
+        self.f = None; self.w = None; self.path: Optional[str] = None; self.t0 = 0.0; self._last = 0.0; self.rows = 0; self.last: dict = {}; self.t_range: Optional[float] = None
         from nimbus_core import topics as T
         core.bus.subscribe(T.TELEMETRY, self._on_tel); core.bus.subscribe(T.EVENT, self._on_event); self.events: list = []
 
@@ -33,6 +33,8 @@ class HoldLog:
         name, d = msg
         if name in ("kinematic", "attitude", "optrange", "flight_mode"):
             self.last[name] = d
+            if name == "optrange":
+                self.t_range = self.clock()
 
     def _on_event(self, text) -> None:
         self.events.append(str(text)[:160]); del self.events[:-12]          # every GCS event line (SAFETY, LAND, FLIGHT MODE, ...) lands in the next row
@@ -60,6 +62,7 @@ class HoldLog:
         L = self.last; kin = L.get("kinematic") or {}; att = L.get("attitude") or {}; rg = L.get("optrange") or {}; fm = L.get("flight_mode") or {}
         aid = getattr(c, "pos_aid", None); probe = getattr(c, "probe", None); rc = list(probe.rc) if (probe is not None and probe.rc) else None
         rc_age = (now - probe.t_rc) if (probe is not None and probe.t_rc) else None
+        range_age = None if self.t_range is None else max(0.0, now - self.t_range)
         at = lambda i: rc[i] if rc is not None and len(rc) > i else None
         vo = getattr(c, "vo_status", None) or {}
         try: phase = c.director.state().phase
@@ -76,7 +79,7 @@ class HoldLog:
                          _us(getattr(sent, "aux10", None)), _us(getattr(sent, "aux11", None)),
                          f(aid[0]) if aid else None, f(aid[1]) if aid else None, f(now - aid[2], 2) if aid else None,
                          at(4), at(8), at(10), at(12), at(13), at(14), f(rc_age, 1),
-                         f(kin.get("vx_mps")), f(kin.get("vy_mps")), f(rg.get("distance_m")), deg(att.get("pitch_rad")), deg(att.get("roll_rad")),
+                         f(kin.get("vx_mps")), f(kin.get("vy_mps")), f(rg.get("distance_m")), f(range_age, 2), deg(att.get("pitch_rad")), deg(att.get("roll_rad")),
                          int(bool(vo.get("anchor"))), int(bool(vo.get("fresh"))), vo.get("text", ""), vo.get("state", ""), vo.get("hz", ""), vo.get("msg", ""), getattr(c.autonomy, "flight_mode", ""), getattr(c.safety, "disarm_latched", "") or "", " | ".join(self.events),
                          vel(getattr(sent, "aux8", None)), vel(getattr(sent, "aux12", None)), at(11), at(15), steer_hz, steer_senders])
         self.events.clear()

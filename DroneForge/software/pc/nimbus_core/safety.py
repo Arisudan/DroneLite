@@ -26,6 +26,7 @@ class SafetyConfig:
     batt_filter_tau_s: float = 2.0
     max_height_m: float = 3.0              # ceiling/perimeter guard (indoor)
     ceiling_samples: int = 3               # 2026-11-30: this many CONSECUTIVE range frames above the ceiling are needed (one 2.5 m spike in the telemetry landed a 0.6 m flight)
+    ceiling_jump_m: float = 0.5            # ignore sudden upward range jumps (> this from the last accepted ceiling reading) so bad readings cannot land the drone
     sensor_loss_s: float = 3.0             # no range frame for this long while airborne -> land (owner 2026-11-30: 1.0 -> 3.0 s; the range sensor drops out above ~0.5-0.7 m, the FC keeps holding on its EKF meanwhile)
     link_lq_min: float = 20.0
     link_loss_s: float = 1.5               # radio link below link_lq_min (or no link frame) this long while armed -> land
@@ -51,6 +52,7 @@ class SafetyMonitor:
         self.t_batt: Optional[float] = None
         self.range_m: Optional[float] = None
         self._ceil_n = 0
+        self._ceil_ref_m: Optional[float] = None
         self.t_range: Optional[float] = None
         self.lq: Optional[float] = None
         self.t_link: Optional[float] = None
@@ -76,6 +78,10 @@ class SafetyMonitor:
 
     def feed_range(self, now: float, metres: float) -> None:
         self.range_m, self.t_range = metres, now
+        if self._ceil_ref_m is not None and metres - self._ceil_ref_m > self.cfg.ceiling_jump_m:
+            self._ceil_n = 0
+            return
+        self._ceil_ref_m = metres
         self._ceil_n = self._ceil_n + 1 if metres > self.cfg.max_height_m else 0
 
     def feed_link(self, now: float, lq: float) -> None:
@@ -87,6 +93,7 @@ class SafetyMonitor:
         self.disarm_latched = None
         self.land_request = None
         self._ceil_n = 0
+        self._ceil_ref_m = None
         self._tilt_since = None
         self._warned.discard("ceiling")
 
