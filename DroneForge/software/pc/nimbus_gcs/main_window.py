@@ -369,6 +369,12 @@ class MainWindow(QMainWindow):
         try: self.map_client.stop()                                  # the map stream thread: a daemon thread still inside recv() at interpreter exit crashed the process
         except Exception: pass
         if self.map_frames is not None: self.map_frames.close()
+        fm = getattr(getattr(self, "fly", None), "flymap", None)
+        if fm is not None and getattr(fm, "_started_by_gcs", False):
+            try:
+                import subprocess
+                subprocess.run([fm.MAP_SH, "stop"], capture_output=True, timeout=10)
+            except Exception: pass                                          # noqa: BLE001
         self.model.disconnect(); super().closeEvent(e)
 
     # --- refresh ------------------------------------------------------------------------------

@@ -61,17 +61,18 @@ class RvizMapView(QWidget):
         self.v = dict(START); self._drag = None; self._imgs = {}; self._stamp = {}
         # toolbar (2026-11-24): RST restarts the whole mapping pipeline; Open RViz = the full rviz2 window
         self.bar = QWidget(self); bl = QHBoxLayout(self.bar); bl.setContentsMargins(0, 0, 0, 0); bl.setSpacing(6)
-        self.btn_rst = QPushButton("\u27f3  RST", self.bar); self.btn_rviz = QPushButton("Open RViz", self.bar)
+        self.btn_rst = QPushButton("\u27f3  RST", self.bar); self.btn_stop = QPushButton("Stop Map", self.bar); self.btn_rviz = QPushButton("Open RViz", self.bar)
         self.btn_rst.setToolTip("Restart the map: stops and restarts the mapping pipeline (depth, visual odometry, RTAB-Map, map stream) and reconnects. Use it when the map lags or is stuck.")
+        self.btn_stop.setToolTip("Stop the mapping pipeline (map.sh stop)")
         self.btn_rviz.setToolTip("The full rviz2 (same layout): 3D orbit view, Displays and Views panels")
-        for b in (self.btn_rst, self.btn_rviz):
+        for b in (self.btn_rst, self.btn_stop, self.btn_rviz):
             b.setFixedHeight(28); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setFont(T.f_body(12))
             b.setStyleSheet(f"QPushButton{{background:{T.PANEL};color:{T.TXT};border:1px solid {T.HAIR2};border-radius:6px;padding:0px 12px;}}"
                             f"QPushButton:hover{{border-color:{T.ACC};}} QPushButton:pressed{{background:{T.HAIR};}}"
                             f"QPushButton:disabled{{color:{T.DISABLED};border:1px dashed {T.HAIR2};}}")
             bl.addWidget(b)
-        self.btn_rviz.clicked.connect(self._open_rviz); self.btn_rst.clicked.connect(self.restart_map)
-        self._rst_state = ""; self._rst_t = 0.0
+        self.btn_rviz.clicked.connect(self._open_rviz); self.btn_rst.clicked.connect(self.restart_map); self.btn_stop.clicked.connect(self.stop_map)
+        self._rst_state = ""; self._rst_t = 0.0; self._started_by_gcs = False
         self._t = QTimer(self); self._t.timeout.connect(self._poll); self._t.start(100)
 
     # ---- data
@@ -132,10 +133,27 @@ class RvizMapView(QWidget):
             try:
                 subprocess.run([self.MAP_SH, "stop"], capture_output=True, timeout=30)
                 r = subprocess.run([self.MAP_SH, "start", *rect], capture_output=True, text=True, timeout=60)
+                self._started_by_gcs = r.returncode == 0
                 self._rst_state = "done" if r.returncode == 0 else "failed: " + ((r.stderr or r.stdout).strip().splitlines() or ["map.sh"])[-1]
             except Exception as e:                                            # noqa: BLE001
                 self._rst_state = f"failed: {e}"
         threading.Thread(target=work, name="map-restart", daemon=True).start(); self.update()
+
+    def stop_map(self) -> None:
+        if self._rst_state == "running": return
+        import subprocess, threading
+        self._rst_state = "running"; self._rst_t = time.time(); self.btn_rst.setEnabled(False); self._imgs.clear(); self._stamp.clear()
+        if self.client is not None:
+            try: self.client.clear()
+            except Exception: pass                                           # noqa: BLE001
+        def work():
+            try:
+                subprocess.run([self.MAP_SH, "stop"], capture_output=True, timeout=30)
+                self._started_by_gcs = False
+                self._rst_state = "stopped"
+            except Exception as e:                                            # noqa: BLE001
+                self._rst_state = f"failed: {e}"
+        threading.Thread(target=work, name="map-stop", daemon=True).start(); self.update()
 
     def paintEvent(self, _e) -> None:
         p = QPainter(self); p.fillRect(self.rect(), BG)

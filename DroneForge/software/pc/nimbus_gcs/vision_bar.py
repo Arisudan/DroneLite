@@ -44,7 +44,11 @@ class VisionBar(QWidget):
         self.name = QLineEdit(); self.name.setPlaceholderText("name"); self.name.setFixedWidth(120); self.name.setFixedHeight(34)
         self.btn_enroll = QPushButton("Save face"); self.btn_enroll.setFixedHeight(34); self.btn_enroll.clicked.connect(self._enroll)
         h.addWidget(self.name); h.addWidget(self.btn_enroll)
-        self.note = QLabel(""); self.note.setFont(T.f_body(11)); self.note.setStyleSheet(f"color:{T.DIM}"); self.note.setMinimumWidth(200)
+        self.btn_map = QPushButton("MAP"); self.btn_map.setCheckable(True); self.btn_map.setFixedHeight(36); self.btn_map.setMinimumWidth(84)
+        self.btn_map.setFont(T.f_body(12)); self.btn_map.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_map.setToolTip("Start / stop the RTAB-Map mapping & explorer pipeline (map.sh start --rectify / stop)")
+        self.btn_map.clicked.connect(self._toggle_map); h.addWidget(self.btn_map)
+        self.note = QLabel(""); self.note.setFont(T.f_body(11)); self.note.setStyleSheet(f"color:{T.DIM}"); self.note.setMinimumWidth(180)
         h.addWidget(self.note, 1)
         self.setMinimumHeight(62)
         self.setStyleSheet(f"#visionBar {{ background:{T.BG}; }}")
@@ -55,6 +59,12 @@ class VisionBar(QWidget):
     def _toggle(self, k: str, on: bool) -> None:
         self._msg = self.engine.set(k, on); self._style()
 
+    def _toggle_map(self, on: bool) -> None:
+        fm = getattr(getattr(self.win, "fly", None), "flymap", None)
+        if fm is not None:
+            fm.restart_map() if on else fm.stop_map()
+        self._style()
+
     def _enroll(self) -> None:
         self._msg = self.engine.enroll(self.name.text())
 
@@ -64,6 +74,11 @@ class VisionBar(QWidget):
             b.setStyleSheet(f"QPushButton{{background:{T.ACC if on else T.BG};color:{T.ON_ACC if on else T.TXT};border:1px solid {T.ACC if on else T.HAIR2};"
                             f"border-radius:6px;padding:0 18px;font-weight:{700 if on else 400};}}"
                             f"QPushButton:hover{{border-color:{T.ACC};}}")
+        if hasattr(self, "btn_map"):
+            on = self.btn_map.isChecked(); self.btn_map.setText(("● " if on else "") + "MAP")
+            self.btn_map.setStyleSheet(f"QPushButton{{background:{T.ACC if on else T.BG};color:{T.ON_ACC if on else T.TXT};border:1px solid {T.ACC if on else T.HAIR2};"
+                                       f"border-radius:6px;padding:0 16px;font-weight:{700 if on else 400};}}"
+                                       f"QPushButton:hover{{border-color:{T.ACC};}}")
         face = self.btns["face"].isChecked(); self.name.setVisible(face); self.btn_enroll.setVisible(face)
 
     # ---- 10 Hz: status line + the VO position aid for the FC

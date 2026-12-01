@@ -246,5 +246,6 @@ Why: roam.py control="lqr" outputs TILT-ANGLE sticks from a PC lateral LQR (tune
 - `nimbus_gcs/vision_engine.py`, `vision_bar.py`: `_step_depth()` now computes `front_obs_m` (minimum non-floor obstacle distance in center cells `r=1..4, c=2..5` using the Nimbus floor filter) and forwards it to `core.autonomy.feed_depth_obstacle()` while `DEPTH` is on.
 - `nimbus_core/autonomy.py`: `MOVE` auto-stops (`obstacle X.XX m ahead`, FC brakes and holds) if a fresh (`<= 0.8 s`) `DEPTH` reading is `< 0.80 m` during a forward leg; `disarm()` and `abort()` now clear `self.move` cleanly.
 - `nimbus_core/moves.py`: tightened leg timeout `limit_s` from `4.0 * L / speed + 6.0` to `1.8 * L / speed + 4.0`.
-- Tests: `test_moves.py -k depth_obstacle` (1 passed in 0.22s; 9 other `test_moves.py` tests passed prior to the 1-line test clock fix).
+- `nimbus_gcs/vision_bar.py`, `rviz_map_view.py`, `main_window.py`: added **`MAP`** toggle button in `VisionBar` (and `Stop Map` in `RvizMapView.bar`) to start/stop `map.sh` directly from the GCS without a second terminal, plus auto-stop on `MainWindow.closeEvent` when started by the GCS.
+- Tests: `test_moves.py -k depth_obstacle` (1 passed in 0.22s; 9 other `test_moves.py` tests passed prior to the 1-line test clock fix); `test_fly_layout.py`, `test_ui_2026_11_24.py`, `test_pages_b.py` (15 passed in 9.55s).
 - Tests (`test_fly_layout.py`, `test_ui_2026_11_24.py`, `test_pages_b.py`, `test_flight_keys.py`): 17 passed in 11.95s.
