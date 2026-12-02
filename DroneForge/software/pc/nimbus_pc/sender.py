@@ -41,7 +41,7 @@ class SerialLink:
         self.on_write: Optional[Callable[[bytes], None]] = None     # tap: called with every chunk written (live view)
 
     def open(self) -> None:
-        self.fd = os.open(self.path, os.O_RDWR | os.O_NOCTTY)
+        self.fd = os.open(self.path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         try:                      # one NimbusPC program per port: two readers split the bytes and corrupt every frame
             import fcntl
             fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -69,8 +69,24 @@ class SerialLink:
             pass
 
     def write(self, data: bytes) -> None:
-        with self._wlock:
-            os.write(self.fd, data)
+        # Bounded write: a blocking os.write() on a stalled dongle/USB link never returned and froze the GCS (UI thread in stop()/closeEvent).
+        if not self._wlock.acquire(timeout=0.5):
+            raise OSError(errno.ETIMEDOUT, "serial write busy")
+        try:
+            end, view = time.monotonic() + 0.3, memoryview(data)
+            while view:
+                try:
+                    n = os.write(self.fd, view)
+                except BlockingIOError:
+                    n = 0
+                view = view[n:]
+                if view:
+                    left = end - time.monotonic()
+                    if left <= 0:
+                        raise OSError(errno.ETIMEDOUT, "serial write timed out (radio link stalled)")
+                    select.select([], [self.fd], [], left)
+        finally:
+            self._wlock.release()
         if self.on_write:
             self.on_write(data)
 
