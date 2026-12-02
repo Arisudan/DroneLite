@@ -70,30 +70,38 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def test_move_window_edits_and_runs_through_the_director(tmp_path):
-    """MOVE card: legs and speed are editable fields that start from config/moves.json (nothing fixed in code); RUN sends exactly what is shown; accepted numbers are remembered."""
-    import os
+def test_move_card_starts_with_one_leg_types_freely_and_runs_what_is_shown(tmp_path):
+    """MOVE card (redesign 2026-12-02): one leg at start = forward 0.5 / right 0; numbers typed freely (0.5 stays 0.5, .5, 1, -0.25, clamped to +-3); + Add leg / x remove; a vertical line separates
+    FORWARD and RIGHT; RUN sends exactly what is shown; accepted numbers are remembered (calibration keys kept)."""
+    import json, os
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt6.QtWidgets import QApplication
     from nimbus_core import moves as MV
     from nimbus_gcs import move_card as MC
     app = QApplication.instance() or QApplication([])
-    f = tmp_path / "moves.json"; MV.save_defaults([(0.8, 0.0), (0.0, -0.3)], 0.12, str(f))
+    f = tmp_path / "moves.json"; json.dump({"speed_mps": 0.12, "legs": [{"forward_m": 9, "right_m": 9}], "scale_fwd": 1.2, "scale_right": 0.9, "coast_m": 0.1}, open(f, "w"))
     old = MV.DEFAULT_PATH; MV.DEFAULT_PATH = str(f)
     try:
         MV.load_defaults.__defaults__ = (str(f),); MV.save_defaults.__defaults__ = (str(f),)
-        c = MC.MoveCard(); assert c.legs() == [(0.8, 0.0), (0.0, -0.3)] and abs(c.speed() - 0.12) < 1e-9          # shows the saved numbers, not fixed ones
-        c.fwd[0].setValue(1.0); c.right[1].setValue(0.5); c.fwd[2].setValue(-0.4); c.speed_box.setValue(0.2)
+        c = MC.MoveCard()
+        assert c.legs() == [(0.5, 0.0)] and c._visible_rows == 1                       # one leg, forward 0.5 / right 0 - the saved legs are NOT restored
+        assert (c.fwd[0].text(), c.right[0].text()) == ("0.5", "0") and abs(c.speed() - 0.12) < 1e-9          # displayed compactly; the speed comes from the file
+        assert c.vline.frameShape() == MC.QFrame.Shape.VLine and not c.vline.isHidden()                       # the vertical line between FORWARD and RIGHT
+        for typed, want, shown in (("0.5", 0.5, "0.5"), (".5", 0.5, "0.5"), ("1", 1.0, "1"), ("-0.25", -0.25, "-0.25"), ("2.50", 2.5, "2.5"), ("9", 3.0, "3"), ("", 0.0, "0"), ("-", 0.0, "0"), ("0,7", 0.7, "0.7")):
+            c.fwd[0].setText(typed); c.fwd[0].editingFinished.emit(); assert c.fwd[0].value() == want and c.fwd[0].text() == shown, (typed, c.fwd[0].text())
+        c.fwd[0].setText("1"); c.right[0].setText("0.5"); c.speed_box.setText("0.2")
         got = []; c.runRequested.connect(lambda legs, sp: got.append((legs, sp))); c.btn_run.setEnabled(True); c.btn_run.click()
-        assert got == [([(1.0, 0.0), (0.0, 0.5), (-0.4, 0.0)], 0.2)]
-        c.remember(); assert MV.load_defaults(str(f)) == ([(1.0, 0.0), (0.0, 0.5), (-0.4, 0.0)], 0.2)
-        # quick-step directional button + expandable leg rows
-        c.step_box.setValue(0.6); c.set_state(True, False, "")
-        c.quick_btns[1][0].click()                                          # ↑ Forward
+        assert got == [([(1.0, 0.5)], 0.2)]
+        c.btn_add.click(); assert c._visible_rows == 2 and c.legs() == [(1.0, 0.5)]          # the new leg is empty (0, 0): skipped until you type
+        c.fwd[1].setText("0"); c.right[1].setText("-0.4"); c.btn_add.click(); c.fwd[2].setText("0.3")
+        assert c.legs() == [(1.0, 0.5), (0.0, -0.4), (0.3, 0.0)]
+        c._remove_leg(1); assert c.legs() == [(1.0, 0.5), (0.3, 0.0)] and c._visible_rows == 2          # the legs below move up
+        for _ in range(5): c.btn_add.click()
+        assert c._visible_rows == MC.ROWS and not c.btn_add.isEnabled()
+        c.remember(); k = json.load(open(f)); assert (k["scale_fwd"], k["scale_right"], k["coast_m"]) == (1.2, 0.9, 0.1) and abs(k["speed_mps"] - 0.2) < 1e-9
+        c.step_box.setText("0.6"); c.set_state(True, False, ""); c.quick_btns[1][0].click()          # quick step: forward
         assert got[-1] == ([(0.6, 0.0)], 0.2)
-        c.btn_add.click(); assert c._visible_rows == 3
-        c.btn_rem.click(); assert c._visible_rows == 2
-        c.set_state(True, True, "Move: leg 1/3"); assert not c.btn_run.isEnabled() and c.btn_stop.isEnabled() and not c.fwd[0].isEnabled()    # locked while running
+        c.set_state(True, True, "Move: leg 1/2"); assert not c.btn_run.isEnabled() and c.btn_stop.isEnabled() and not c.fwd[0].isEnabled() and not c.btn_add.isEnabled()    # locked while running
         c.set_state(False, False, ""); assert not c.btn_run.isEnabled()
     finally:
         MV.load_defaults.__defaults__ = (old,); MV.save_defaults.__defaults__ = (old,); MV.DEFAULT_PATH = old
