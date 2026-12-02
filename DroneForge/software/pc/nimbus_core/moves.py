@@ -1,9 +1,9 @@
 """Scripted relative moves ("go forward 1 m, then right 0.5 m") on the FC velocity mode (firmware v4.9), 2026-12-01.
 
 The operator gives a list of legs (forward m, right m) and a speed in the GCS; nothing here is a fixed distance. The legs are in the DRONE's axes at the moment RUN is pressed (the yaw is not turned).
-Each leg is flown as a jerk-limited speed profile (the same SpeedProfile the explorer uses: 0.35 m/s^2, 0.8 m/s^3) sent to the FC as a wanted body speed; the distance flown is the FC's own
-speed (EKF, forward / right) integrated while the leg runs. That is dead reckoning: it is as good as the EKF speed (bench 2026-11-30: x0.88 forward, x1.2 right, +-20 %), so a "1 m" leg really
-covers about 0.8-1.2 m. Qt-free, ROS-free."""
+Each leg is flown as a jerk-limited speed profile (the same SpeedProfile the explorer uses: 0.35 m/s^2, 0.8 m/s^3) sent to the FC as a wanted body speed. OPEN LOOP since 2026-12-02: the leg ends on the
+COMMANDED distance (the integral of the commanded speed), because the FC speed estimate reads only 0.1-0.5 x of the truth in flight (HANDOFF 6aa/6ab). config/moves.json holds a tape-measured calibration
+(scale_fwd, scale_right, coast_m) that maps commanded to real distance. The FC speed (EKF) is integrated only for display and as a watchdog (stale data stops the move, a runaway reading fails it). Qt-free, ROS-free."""
 from __future__ import annotations
 
 import json
@@ -56,9 +56,10 @@ class MoveTracker:
     STALE_S = 0.5               # no FC speed for this long: stop commanding (the FC holds)
     LOST_S = 2.0                # ... and this long: the move fails
 
-    def __init__(self, legs, speed_mps: float, accel: float = 0.35, jerk: float = 0.8) -> None:
+    def __init__(self, legs, speed_mps: float, accel: float = 0.35, jerk: float = 0.8, cal: Optional[dict] = None) -> None:
         ok, why = validate(legs, speed_mps)
         if ok is None: raise ValueError(why)
+        self.cal = dict(cal) if cal is not None else load_calibration()                 # scale_fwd / scale_right / coast_m from config/moves.json (calibrated with a tape measure)
         self.legs: List[Leg] = ok; self.speed = float(speed_mps); self.accel = accel
         self.prof = SpeedProfile(accel, jerk)
         self.i = 0; self.dx = self.dy = 0.0                                          # distance flown on this leg (forward, right), m
@@ -80,14 +81,19 @@ class MoveTracker:
     def leg(self) -> Leg:
         return self.legs[min(self.i, len(self.legs) - 1)]
 
+    def _plan(self):
+        """This leg in COMMANDED terms: unit direction, commanded length Lc (leg x scale) and the distance at which the command ends (Lc - coast)."""
+        l = self.leg; cf, cr = l.forward_m * self.cal["scale_fwd"], l.right_m * self.cal["scale_right"]; lc = math.hypot(cf, cr)
+        return ((cf / lc, cr / lc) if lc > 1e-9 else (0.0, 0.0)), lc, max(lc - self.cal["coast_m"], 0.0)
+
     @property
     def remaining_m(self) -> float:
-        l = self.leg; return math.hypot(l.forward_m - self.dx, l.right_m - self.dy)
+        _u, _lc, ls = self._plan(); return max(ls - self.cmd_dist, 0.0)
 
     def status_text(self) -> str:
         if self.state == "done": return "Move finished"
         if self.state == "failed": return "Move stopped: " + self.reason
-        return f"Move: leg {self.i + 1}/{len(self.legs)}, {self.remaining_m:.2f} m to go"
+        return f"Move: leg {self.i + 1}/{len(self.legs)}, {self.remaining_m:.2f} m to go (FC speed says {math.hypot(self.dx, self.dy):.2f} m so far)"
 
     def _fail(self, why: str):
         self.state = "failed"; self.reason = why; self.prof.v = 0.0; self.prof.a = 0.0
@@ -106,14 +112,19 @@ class MoveTracker:
             if now - self._t_stale0 > self.LOST_S: self._fail("no speed data from the FC")
             return 0.0, 0.0
         self._t_stale0 = None
-        l = self.leg; ex, ey = l.forward_m - self.dx, l.right_m - self.dy; d = math.hypot(ex, ey)
-        limit_s = 1.8 * l.length_m / max(self.speed, 0.05) + 4.0                         # cap leg duration so an under-reading EKF cannot let a leg run far past its distance
-        if now - self._t_leg0 > limit_s:
-            self._fail(f"leg {self.i + 1} took more than {limit_s:.0f} s (is the FC velocity mode on? firmware v4.9)"); return 0.0, 0.0
+        u, lc, ls = self._plan(); l = self.leg
         ekf_dist = math.hypot(self.dx, self.dy)
-        done_leg = d <= self.TOL_M or (ekf_dist >= 0.25 * l.length_m and self.cmd_dist >= 1.15 * l.length_m)
+        if ekf_dist > 1.6 * max(lc, 0.5) + 0.4:                                        # watchdog only: the FC reports far more motion than commanded (a runaway, or a bad estimate): stop commanding
+            self._fail(f"the FC reports {ekf_dist:.1f} m on a {lc:.1f} m leg"); return 0.0, 0.0
+        left = ls - self.cmd_dist                                                      # OPEN LOOP (2026-12-02): the leg ends on the COMMANDED distance, never on the FC speed (it reads 0.1-0.5 x in flight)
+        limit_s = 3.0 * ls / max(self.speed, 0.05) + 6.0
+        done_leg = ls <= 0.02 or left <= 0.03 or (now - self._t_leg0 > limit_s)
+        if not done_leg and self.prof.v < 0.015 and self.cmd_dist > 0.1 and left <= 0.15:     # the braking profile stopped just short: that is the end
+            self._t_stop0 = self._t_stop0 if getattr(self, "_t_stop0", None) is not None else now
+            done_leg = now - self._t_stop0 > 0.4
+        elif self.prof.v >= 0.015: self._t_stop0 = None
         if done_leg:                                                                   # leg end: stand still, then the next leg
-            self.prof.v = 0.0; self.prof.a = 0.0
+            self.prof.v = 0.0; self.prof.a = 0.0; self._t_stop0 = None
             if self._t_hold0 is None: self._t_hold0 = now
             if now - self._t_hold0 >= self.HOLD_S:
                 self._t_hold0 = None
@@ -121,10 +132,10 @@ class MoveTracker:
                 self.i += 1; self.dx = self.dy = 0.0; self.cmd_dist = 0.0; self._t_leg0 = now
             return 0.0, 0.0
         self._t_hold0 = None
-        v_t = min(self.speed, math.sqrt(2.0 * self.accel * max(0.0, d - 0.04)))         # brake so that the profile reaches zero at the end
+        v_t = min(self.speed, math.sqrt(2.0 * self.accel * max(0.0, left)))            # brake so that the profile reaches zero at the end of the commanded distance
         v_ref = self.prof.step(v_t, dt)
         self.cmd_dist += v_ref * dt
-        return v_ref * ex / d, v_ref * ey / d
+        return v_ref * u[0], v_ref * u[1]
 
 
 # --- the operator's default legs (config/moves.json: edited in the GCS, never fixed in code) --------------------------------------
@@ -139,10 +150,29 @@ def load_defaults(path: str = DEFAULT_PATH) -> Tuple[List[Tuple[float, float]], 
         return [], 0.15
 
 
+CAL_DEFAULT = {"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0}
+
+
+def load_calibration(path: str = DEFAULT_PATH) -> dict:
+    """Calibration from config/moves.json (tape-measured, 2026-12-02): scale_fwd / scale_right multiply the commanded leg (real distance = commanded x ratio of real to commanded), coast_m is how far the drone still
+    glides after the command ends (the command stops that much early). Defaults 1.0 / 1.0 / 0.0 when missing or invalid."""
+    out = dict(CAL_DEFAULT)
+    try:
+        d = json.load(open(path))
+        for k, lo, hi in (("scale_fwd", 0.3, 3.0), ("scale_right", 0.3, 3.0), ("coast_m", 0.0, 0.6)):
+            v = float(d.get(k, out[k]))
+            if math.isfinite(v): out[k] = min(max(v, lo), hi)
+    except (OSError, ValueError, TypeError):
+        pass
+    return out
+
+
 def save_defaults(legs, speed_mps: float, path: str = DEFAULT_PATH) -> None:
     try:
+        try: keep = {k: v for k, v in json.load(open(path)).items() if k not in ("speed_mps", "legs")}          # keep the calibration keys
+        except (OSError, ValueError): keep = {}
         tmp = path + ".tmp"
-        with open(tmp, "w") as f: json.dump({"speed_mps": round(float(speed_mps), 3), "legs": [{"forward_m": round(float(a), 3), "right_m": round(float(b), 3)} for a, b in legs]}, f, indent=2)
+        with open(tmp, "w") as f: json.dump({"speed_mps": round(float(speed_mps), 3), "legs": [{"forward_m": round(float(a), 3), "right_m": round(float(b), 3)} for a, b in legs], **keep}, f, indent=2)
         os.replace(tmp, path)
     except OSError:
         pass

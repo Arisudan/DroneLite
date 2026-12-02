@@ -39,12 +39,15 @@ def _fly(tracker, lag=0.6, delay=0.2, dt=0.02, t_max=90.0, vscale=1.0):
         t += dt; tracker.feed(t, vf * vscale, vr * vscale); cf, cr = tracker.step(t); q.append((cf, cr))
         a, b = q.pop(0) if len(q) > n_d else (0.0, 0.0)
         vf += (a - vf) * dt / lag; vr += (b - vr) * dt / lag; maxv = max(maxv, math.hypot(vf, vr)); track.append((t, vf, vr))
-    return t, maxv, track
+    t_end = t
+    while t < t_end + 6.0:                                                                      # after the move: the FC speed loop keeps gliding down (the drone holds at the end point)
+        t += dt; a, b = q.pop(0) if q else (0.0, 0.0); vf += (a - vf) * dt / lag; vr += (b - vr) * dt / lag; track.append((t, vf, vr))
+    return t_end, maxv, track
 
 
 class TestTracker(unittest.TestCase):
     def test_two_legs_finish_in_order_without_overshooting_the_speed(self):
-        tr = MV.MoveTracker([(1.0, 0.0), (0.0, 0.5)], 0.15); t, maxv, track = _fly(tr)
+        tr = MV.MoveTracker([(1.0, 0.0), (0.0, 0.5)], 0.15, cal={"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0}); t, maxv, track = _fly(tr)
         self.assertEqual(tr.state, "done", tr.reason); self.assertLess(maxv, 0.15 + 0.03)       # never above the set speed (+ lag)
         x = sum(v * 0.02 for _, v, _r in track); y = sum(r * 0.02 for _, _v, r in track)         # the flown path (true speeds)
         self.assertAlmostEqual(x, 1.0, delta=0.2); self.assertAlmostEqual(y, 0.5, delta=0.2)
@@ -52,34 +55,53 @@ class TestTracker(unittest.TestCase):
 
     def test_leg_direction_signs(self):
         for leg in ((-0.6, 0.0), (0.0, -0.6), (0.4, 0.4)):
-            tr = MV.MoveTracker([leg], 0.15); _t, _m, track = _fly(tr); self.assertEqual(tr.state, "done")
+            tr = MV.MoveTracker([leg], 0.15, cal={"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0}); _t, _m, track = _fly(tr); self.assertEqual(tr.state, "done")
             x = sum(v * 0.02 for _, v, _r in track); y = sum(r * 0.02 for _, _v, r in track)
             self.assertAlmostEqual(x, leg[0], delta=0.2); self.assertAlmostEqual(y, leg[1], delta=0.2)
 
-    def test_scale_error_of_the_speed_estimate_shows_in_the_distance(self):
-        tr = MV.MoveTracker([(1.0, 0.0)], 0.15); _t, _m, track = _fly(tr, vscale=0.8)        # the EKF reads 20 % low: the drone really flies 1.25 m
-        self.assertEqual(tr.state, "done"); self.assertAlmostEqual(sum(v * 0.02 for _, v, _r in track), 1.25, delta=0.25)
+    def test_the_speed_estimate_does_not_change_the_distance_it_is_open_loop(self):
+        for vs in (0.25, 0.4, 0.8, 1.25):                                                      # the FC speed reads 75 % low ... 25 % high: the flown distance stays the commanded 1.0 m
+            tr = MV.MoveTracker([(1.0, 0.0)], 0.15, cal={"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0}); _t, _m, track = _fly(tr, vscale=vs)
+            self.assertEqual(tr.state, "done"); self.assertAlmostEqual(sum(v * 0.02 for _, v, _r in track), 1.0, delta=0.06, msg=f"vscale {vs}")
+
+    def test_calibration_scale_and_coast_set_the_flown_distance_per_axis(self):
+        tr = MV.MoveTracker([(1.0, 0.0), (0.0, 1.0)], 0.15, cal={"scale_fwd": 0.8, "scale_right": 1.25, "coast_m": 0.0}); _t, _m, track = _fly(tr)
+        x = sum(v * 0.02 for _, v, _r in track); y = sum(r * 0.02 for _, _v, r in track)
+        self.assertAlmostEqual(x, 0.8, delta=0.06); self.assertAlmostEqual(y, 1.25, delta=0.06)         # real = commanded x scale: the operator measures with a tape and sets the scale
+        tr = MV.MoveTracker([(1.0, 0.0)], 0.15, cal={"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.2}); _t, _m, track = _fly(tr)
+        self.assertAlmostEqual(sum(v * 0.02 for _, v, _r in track), 0.8, delta=0.06)                    # the command stops 0.2 m early (the drone glides the rest)
+
+    def test_calibration_file_is_read_clamped_and_kept_when_the_legs_are_saved(self):
+        d = tempfile.mkdtemp(); p = os.path.join(d, "moves.json")
+        import json
+        json.dump({"speed_mps": 0.1, "legs": [], "scale_fwd": 0.9, "scale_right": 9.0, "coast_m": -1.0}, open(p, "w"))
+        self.assertEqual(MV.load_calibration(p), {"scale_fwd": 0.9, "scale_right": 3.0, "coast_m": 0.0})   # clamped to the allowed range
+        self.assertEqual(MV.load_calibration(os.path.join(d, "none.json")), {"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0})
+        MV.save_defaults([(1.0, 0.5)], 0.12, p); k = json.load(open(p)); self.assertEqual((k["scale_fwd"], k["coast_m"]), (0.9, -1.0))   # saving the legs never drops the calibration keys
+        self.assertEqual(MV.load_defaults(p), ([(1.0, 0.5)], 0.12))
+
+    def test_a_runaway_fc_reading_fails_the_move(self):
+        tr = MV.MoveTracker([(1.0, 0.0)], 0.15, cal={"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0}); t = 0.0
+        while t < 30 and tr.state == "running": t += 0.02; tr.feed(t, 0.8, 0.0); tr.step(t)               # the FC claims 0.8 m/s forward the whole time
+        self.assertEqual(tr.state, "failed"); self.assertIn("FC reports", tr.reason)
 
     def test_no_speed_data_stops_and_fails(self):
         tr = MV.MoveTracker([(1.0, 0.0)], 0.15); tr.feed(0.0, 0.0, 0.0)
         for k in range(1, 200): tr.step(k * 0.02)                                               # 4 s without any feed
         self.assertEqual(tr.state, "failed"); self.assertIn("no speed data", tr.reason); self.assertEqual(tr.step(5.0), (0.0, 0.0))
 
-    def test_a_drone_that_does_not_move_times_out(self):
-        tr = MV.MoveTracker([(1.0, 0.0)], 0.15); t = 0.0
+    def test_a_drone_that_does_not_move_still_ends_at_the_planned_time(self):
+        tr = MV.MoveTracker([(1.0, 0.0)], 0.15, cal={"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0}); t = 0.0
         while t < 60 and tr.state == "running": t += 0.02; tr.feed(t, 0.0, 0.0); tr.step(t)
-        self.assertEqual(tr.state, "failed"); self.assertIn("took more than", tr.reason); self.assertLess(t, 35)
+        self.assertEqual(tr.state, "done"); self.assertLess(t, 1.0 / 0.15 + 4.0)                         # no FC speed needed to end: the command ends by itself
 
     def test_cancel_stops_commanding(self):
         tr = MV.MoveTracker([(1.0, 0.0)], 0.15); tr.feed(0.0, 0.0, 0.0); tr.step(0.02); tr.cancel("operator")
         self.assertEqual(tr.state, "failed"); self.assertEqual(tr.step(0.04), (0.0, 0.0))
 
-    def test_under_reading_ekf_stops_via_commanded_distance_cap(self):
-        tr = MV.MoveTracker([(1.0, 0.0)], 0.15)
-        _t, _m, track = _fly(tr, vscale=0.4)                                       # EKF reads 60% low (like real floor); must still finish cleanly near 1.15 m
-        self.assertEqual(tr.state, "done")
-        self.assertAlmostEqual(sum(v * 0.02 for _, v, _r in track), 1.15, delta=0.15)
-
+    def test_under_reading_ekf_does_not_extend_or_stop_the_leg_early(self):
+        tr = MV.MoveTracker([(1.0, 0.0)], 0.15, cal={"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0}); _t, _m, track = _fly(tr, vscale=0.4)           # the EKF reads 60 % low (the real floor)
+        self.assertEqual(tr.state, "done"); self.assertAlmostEqual(sum(v * 0.02 for _, v, _r in track), 1.0, delta=0.06)
 
 @unittest.skipUnless(M.lib_path() and os.path.exists(V49), "simulator library missing")
 class TestMoveThroughTheGcsSimulator(unittest.TestCase):
