@@ -57,6 +57,15 @@ def main() -> int:
         QTimer.singleShot(600, _video)
     if args.screenshot:
         QTimer.singleShot(int(args.seconds * 1000), lambda: (win.grab().save(args.screenshot), win.close(), app.quit()))
+    import signal                                       # Ctrl+C in the terminal closes the GCS like the window's X (a second Ctrl+C exits at once if closing hangs)
+    _hits = [0]
+
+    def _sigint(*_a):
+        _hits[0] += 1
+        if _hits[0] > 1: os._exit(130)
+        win.close(); app.quit()
+    signal.signal(signal.SIGINT, _sigint)
+    _py = QTimer(); _py.timeout.connect(lambda: None); _py.start(200)       # lets the interpreter run signal handlers while Qt owns the loop
     rc = app.exec()
     win.deleteLater(); app.processEvents(); del win          # the window goes while the application object still exists (the other order crashed Qt at exit, 2026-11-25)
     return rc
