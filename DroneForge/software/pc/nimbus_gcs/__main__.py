@@ -21,7 +21,9 @@ def _xcb_usable() -> bool:
 
 
 _qpa = os.environ.get("QT_QPA_PLATFORM", "")
-if (not _qpa or _qpa.startswith("wayland")) and _xcb_usable():                 # unset, or the desktop's default ("wayland;xcb" on COSMIC): X11 for the RViz embed
+# 2026-12-02: native Wayland is the default (the RViz embed that needed X11 is gone; XWayland froze the desktop pointer at start-up on COSMIC).
+# Opt back in to X11 with DRONEFORGE_GCS_X11=1; QT_QPA_PLATFORM still wins.
+if os.environ.get("DRONEFORGE_GCS_X11") == "1" and (not _qpa or _qpa.startswith("wayland")) and _xcb_usable():
     os.environ["QT_QPA_PLATFORM"] = "xcb"
 
 from PyQt6.QtCore import QTimer
