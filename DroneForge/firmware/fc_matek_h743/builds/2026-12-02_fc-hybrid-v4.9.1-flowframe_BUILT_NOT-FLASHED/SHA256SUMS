@@ -1,0 +1,4 @@
+4b5cf1824dc36fec61586bb170fcb72b69ba87af86c217afd56b237fb61385a0  fc-hybrid-v4.9.1-flowframe_matek-h743_betaflight-4.5.4.bin
+3a203107065535f77cc8b26c058a8bcdf331ce00d17eccfa6273a6114528775b  fc-hybrid-v4.9.1-flowframe_matek-h743_betaflight-4.5.4.hex
+575a205df2b6d165f4edda2ca68c1d2239261cee5231c37d9300da19c5187369  v4.9_to_v4.9.1.patch
+7500b6830d66d00f9ab5aa0e5b7098623b98fcbf182868300514532a5d8d68ad  src/kinematic_estimator.c

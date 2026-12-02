@@ -1,0 +1,22 @@
+--- /home/htic/.claude/jobs/195251cc/tmp/kinematic_estimator.pre_v491.c	2026-12-02 16:35:53.618576486 +0530
++++ src/main/flight/kinematic_estimator.c	2026-12-02 16:35:53.645858712 +0530
+@@ -536,6 +536,10 @@
+   flowX -= NIMBUS_FLOW_GYRO_KX * 100.0f * DEGREES_TO_RADIANS * gyro.gyroADCf[FD_PITCH];
+   flowY -= NIMBUS_FLOW_GYRO_KY * 100.0f * DEGREES_TO_RADIANS * gyro.gyroADCf[FD_ROLL];
+ #endif
++  /* v4.9.1 (2026-12-02): put the flow into the FILTER'S body frame. The filter (IMU prediction, attitude quaternion, flow model h_4) works in Betaflight's body frame x = FORWARD, y = LEFT, z = up
++   * (imu.c: pitch from rMat[2][0], roll from rMat[2][1]; board test: nose down -> accel x negative, right side down -> accel y positive). The MTF sensor gives X = RIGHT, Y = FORWARD, so the flow
++   * was fed 90 deg rotated and fought the IMU prediction (EKF read 0.2-0.7 x the flow and invented sideways speed; bench 2026-12-02 at 0.5 m). Rotate it: (forward, left) = (Y, -X). */
++  { const float fwdFlow = flowY, leftFlow = -flowX; flowX = fwdFlow; flowY = leftFlow; }
+   /* yaw-rate skip, angular-rate / yaw-rate variance inflation, innovation gate (estimator_gates.c) */
+   const float yawRateRadS = gyro.gyroADCf[FD_YAW] * 0.017453292f;
+   if (egSkipFlow(yawRateRadS)) {
+@@ -684,7 +688,7 @@
+   const float py = (-2*q[0]*q[3] + 2*q[1]*q[2])*st[3] + (2*q[0]*q[1] + 2*q[2]*q[3])*st[5] + (-q[1]*q[1] + q[2]*q[2] + q[0]*q[0] - q[3]*q[3])*st[4];
+   /* v4.8.1 (2026-11-26): the guided bench test (ekf_bench_live.py --guided, 8 moves of 0.5 m, repeated twice) showed forward and right SWAPPED: moving the drone forward gave right +0.28 / +0.47,
+    * moving it right gave forward +0.26 / +0.23, back / left the same with minus. px is the drone's RIGHT, py its FORWARD. This getter feeds the sideways hold, the state frame and DF_HOLD. */
+-  *forward = py; *right = px;
++  *forward = px; *right = -py;                                 /* v4.9.1: with the flow rotated into the filter frame, body x is forward and body y is LEFT */
+   return isfinite(px) && isfinite(py);
+ }
+ 
