@@ -258,5 +258,11 @@ Why: roam.py control="lqr" outputs TILT-ANGLE sticks from a PC lateral LQR (tune
 ## 6y (2026-12-01) `MOVE` commanded-distance cap + auto-enable `DEPTH` on `RUN MOVE`
 - `nimbus_core/moves.py`: `MoveTracker` now tracks `cmd_dist` (commanded speed integral) and finishes a leg when `d <= TOL_M` OR `(ekf_dist >= 0.25 * leg_len and cmd_dist >= 1.15 * leg_len)` so an under-reading EKF (`+0.068 m/s` vs `+0.15 m/s` in Flight 3) still stops near the commanded distance instead of running until timeout.
 - `nimbus_gcs/fly_page.py`: `on_move_run()` automatically enables `DEPTH` in `VisionBar` if it is off, ensuring the `< 0.80 m` Depth Anything 3 obstacle brake is always active during `MOVE`.
-- Tests (`test_moves.py` excluding sim-lib test, + `test_fly_layout.py`): 16 passed in 47.20s.
+- Tests: `test_moves.py` (excluding sim-lib test) + `test_fly_layout.py`: 16 passed in 47.20s.
+
+## 6z (2026-12-02) NimbusOS 2.10.0-beta RE + `hold_report.py` critic + `hover_fit.py` BFL calibration
+- Reverse-engineered `/home/htic/Downloads/NimbusOS-2.10.0-beta-amd64.deb` (`docs/nimbus_analysis/nimbus_2_10_0_deep_re_and_research_analysis.md`): `DfKalman2Predictor` (delayed-command pseudo-measurements, `absorb_range_surface`, `baro_bias_m`), `libvertKin.so`, Ruckig 3-axis jerk-limited trajectories, `dataops::critic` (`FlightScore`, `OptrangePayloadFlatlineMeasurement`, `Velocity reference/response coherence`), `HoverCalibration`, and `choose_drone_action` LLM loops.
+- `tools_scripts/hold_report.py`: added `critic()` + `format_critic()` (height min/med/max in HOLDING, `range_age_s` med/max, airborne optrange flatline detection, and velocity reference/response coherence). On `20261201_174204_hold.csv` & `183204_hold.csv`: flagged `vel fwd` EKF under-reading (`ratio 0.23..0.33`, `sign 57..62%`) and a 12-row flatline in `17:42:04`.
+- `tools_scripts/hover_fit.py`: new `.BFL` steady-hover throttle fitter (`--apply` optional). Across all 7 `2026-12-01` `.BFL` logs: fitted `thr_hover0 = 0.7741` (range `0.7540..0.7961` at `15.4–15.8 V`, `M3` `0.60–0.65` vs `0.77–0.89`) vs configured `0.6598` (`delta +0.1143`) — explaining the slow `8–11 s` lift-off.
+- Tests: `test_hold_report_and_hover_fit.py` (2 passed in 0.09s).
 - Tests (`test_fly_layout.py`, `test_ui_2026_11_24.py`, `test_pages_b.py`, `test_flight_keys.py`): 17 passed in 11.95s.
