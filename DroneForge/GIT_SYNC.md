@@ -1,4 +1,4 @@
-# Setting up DroneForge from GitHub (https://github.com/Arisudan/DroneLite)
+# Setting up DroneLite from GitHub (https://github.com/Arisudan/DroneLite)
 
 The repository holds the **code**. The model weights are not in it (they are downloaded, see step 3), nor are flight recordings / FC logs (`docs/`), `archive/`, `reference/`,
 the third-party Gazebo house (`gazebo/third_party/small_house_src`), FC config dumps (they contain the receiver UID) and everything ELRS-binding related

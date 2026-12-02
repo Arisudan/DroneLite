@@ -1,4 +1,4 @@
-"""DroneForge GCS design system ('Mission control' look, concept 2). ONE source of truth for colours, type, spacing and the global stylesheet.
+"""DroneLite GCS design system ('Mission control' look, concept 2). ONE source of truth for colours, type, spacing and the global stylesheet.
 
 Rules of the look (see docs/gcs_screens/redesign_v5/concept2_mission-control/): slate-grey canvas (brightened 2026-11-21), 1-px hairlines, three number sizes (Thin 72 / Light 40 / mono 18),
 small letter-spaced Semibold labels, 8-px grid. Colour is scarce: ONE soft-blue accent (selection, live value, primary action), AMBER only for a caution (battery),

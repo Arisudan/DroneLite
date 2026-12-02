@@ -343,7 +343,7 @@ class TestPortLock(unittest.TestCase):
             with self.assertRaises(OSError) as cm:
                 b.open()
             self.assertEqual(cm.exception.errno, _errno.EBUSY)
-            self.assertIn("another DroneForge program", str(cm.exception))
+            self.assertIn("another DroneLite program", str(cm.exception))
             a.close()
             b2 = SerialLink(emu.path); b2.open(); b2.close()          # free again once the first program lets go
         finally:

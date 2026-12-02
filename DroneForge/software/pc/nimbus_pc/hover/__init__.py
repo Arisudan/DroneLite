@@ -1,1 +1,1 @@
-"""Hover hold for the DroneForge replica: drone simulator, altitude + position controller, scenario runner. Simulation only until flight-tested."""
+"""Hover hold for the DroneLite replica: drone simulator, altitude + position controller, scenario runner. Simulation only until flight-tested."""

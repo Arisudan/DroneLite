@@ -46,7 +46,7 @@ class MainWindow(QMainWindow):
     def __init__(self, model: GcsModel | None = None):
         super().__init__()
         self.model = model or GcsModel()
-        self.setWindowTitle("DroneForge GCS")
+        self.setWindowTitle("DroneLite GCS")
         self.resize(1920, 1080); self.setMinimumSize(1366, 740)
         self._say_timer = QTimer(self); self._say_timer.setSingleShot(True); self._say_timer.timeout.connect(self._clear_say)
         self._ui = load_state(); self._seen_seq = 0

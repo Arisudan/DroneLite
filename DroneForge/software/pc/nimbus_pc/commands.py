@@ -158,7 +158,7 @@ def encode_msp_set_motor(values) -> list:
     return frames
 
 
-MSP2_DF_POS_AID = 0x3F00      # DroneForge v4.7 firmware: the PC's visual-odometry position aid for the FC sideways hold
+MSP2_DF_POS_AID = 0x3F00      # DroneLite v4.7 firmware: the PC's visual-odometry position aid for the FC sideways hold
 
 
 def encode_msp_write(cmd: int, payload: bytes) -> list:

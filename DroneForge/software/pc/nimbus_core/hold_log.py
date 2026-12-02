@@ -1,7 +1,7 @@
 """Live hold log (2026-11-25): one CSV row per 0.1 s while the radio is connected (1 Hz while the FC is disarmed), for the question "why did the sideways hold not act?".
 Per row: what the GCS SENDS on the hold channels (arm CH5, height CH9, mode CH11, aid CH13-15), what the FC READS BACK on them (MSP_RC, about every 3 s, with its age),
 the aid the core holds (m, age), the FC's own velocity / attitude / range from telemetry, the flight phase, and the VO engine status (key frame, fresh aid). Qt-free.
-Files: <DroneForge>/docs/status_logs/hold_live/<date>_<time>_hold.csv (never on the SD card, never sent anywhere)."""
+Files: <DroneLite>/docs/status_logs/hold_live/<date>_<time>_hold.csv (never on the SD card, never sent anywhere)."""
 from __future__ import annotations
 
 import csv

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DroneForge helper: df.py test [gcs|-k name] | logs [--free] | flash <fw.bin> [--debug-hold] | fcconfig | debughold on|off | summary <LOG.BFL>   (short output; never arms anything)"""
+"""DroneLite helper: df.py test [gcs|-k name] | logs [--free] | flash <fw.bin> [--debug-hold] | fcconfig | debughold on|off | summary <LOG.BFL>   (short output; never arms anything)"""
 import glob, os, re, select, subprocess, sys, termios, time
 R = os.path.expanduser("~/Music/DroneForge"); PC = R + "/software/pc"; FC = R + "/tools_scripts/fc_config"
 sys.path.insert(0, PC)

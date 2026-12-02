@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DroneForge mapping from the REAL drone's data (also runs on the simulator's O4 feed + sim FC through the same GCS paths): the RTAB-Map input that the sim
+"""DroneLite mapping from the REAL drone's data (also runs on the simulator's O4 feed + sim FC through the same GCS paths): the RTAB-Map input that the sim
 used to get from the simulator itself.
 
   GCS shared memory "droneforge_o4_frames" (the decoded O4 video, nimbus_gcs/map_feed.py)

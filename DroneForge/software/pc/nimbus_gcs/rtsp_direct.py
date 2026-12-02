@@ -122,7 +122,7 @@ class RtspDirectCapture:
 
     # ---- RTSP requests (before PLAY: plain request / response)
     def _req(self, method: str, url: str, extra: dict = None, keepalive: bool = False) -> Tuple[dict, str]:
-        self.cseq += 1; h = {"CSeq": str(self.cseq), "User-Agent": "DroneForge-GCS"}
+        self.cseq += 1; h = {"CSeq": str(self.cseq), "User-Agent": "DroneLite-GCS"}
         if self.session: h["Session"] = self.session
         h.update(extra or {})
         self.s.sendall((f"{method} {url} RTSP/1.0\r\n" + "".join(f"{k}: {v}\r\n" for k, v in h.items()) + "\r\n").encode())

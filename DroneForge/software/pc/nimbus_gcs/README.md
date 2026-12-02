@@ -1,4 +1,4 @@
-# DroneForge ground control station (PyQt6)
+# DroneLite ground control station (PyQt6)
 
 Run: `cd software/pc && python3 -m nimbus_gcs --port /dev/serial/by-id/usb-Silicon_Labs_CP2102*-port0 --connect`
 

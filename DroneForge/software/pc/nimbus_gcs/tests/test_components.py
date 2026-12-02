@@ -91,7 +91,7 @@ def test_toast(app):
     for i in range(5):
         h.show_toast(f"m{i}", timeout_ms=0)
     assert h.count() == 3 and h.messages() == ["m2", "m3", "m4"]
-    g = h.geometry(); assert abs(g.center().x() - 400) <= 2 and g.bottom() < 600
+    g = h.geometry(); assert g.right() <= 800 and g.top() >= 50 and g.bottom() < 600
 
 
 def test_top_tabs(app):

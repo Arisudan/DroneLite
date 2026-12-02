@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DroneForge Real Drone Autonomy Runner (Nimbus Replica Architecture)
+"""DroneLite Real Drone Autonomy Runner (Nimbus Replica Architecture)
 Couples the Live DJI O4 Video Feed + SuperPoint & LightGlue Station-Keeping
 with the Physical ELRS TX Dongle (/dev/ttyUSB0) and Matek H743 FC (/dev/ttyACM0).
 
@@ -262,7 +262,7 @@ def run_pipeline(video_source="0", tx_port="/dev/ttyUSB0", fc_port="/dev/ttyACM0
 
 
 def main():
-    parser = argparse.ArgumentParser(description="DroneForge Real Drone Autonomy Runner")
+    parser = argparse.ArgumentParser(description="DroneLite Real Drone Autonomy Runner")
     parser.add_argument("--video-source", default="0", help="Camera source (V4L2 index or UDP URL)")
     parser.add_argument("--tx-port", default="/dev/ttyUSB0", help="ELRS TX serial port")
     parser.add_argument("--fc-port", default="/dev/ttyACM0", help="Matek H743 USB port")

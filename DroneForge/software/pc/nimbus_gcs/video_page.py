@@ -105,7 +105,7 @@ class LatencyCodeWindow(QWidget):
     """Shows a QR code that carries this PC's own clock in ms, redrawn every ~16 ms. The drone's camera is pointed at it; video_latency.py reads the code back out of the video and gives the delay."""
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("DroneForge latency test"); self.resize(720, 800)
+        self.setWindowTitle("DroneLite latency test"); self.resize(720, 800)
         self._timer = QTimer(self); self._timer.setInterval(16); self._timer.timeout.connect(self.update)
 
     def showEvent(self, e) -> None:
@@ -131,7 +131,7 @@ class CalibBoardWindow(QWidget):
     def __init__(self) -> None:
         super().__init__()
         from .lens_calib import board_image
-        self.setWindowTitle("DroneForge lens calibration board"); self.resize(1100, 800); self.board = board_image()
+        self.setWindowTitle("DroneLite lens calibration board"); self.resize(1100, 800); self.board = board_image()
 
     def paintEvent(self, _e) -> None:
         p = QPainter(self); p.fillRect(self.rect(), Qt.GlobalColor.white)

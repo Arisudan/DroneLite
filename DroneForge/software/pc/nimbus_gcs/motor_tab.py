@@ -1,6 +1,6 @@
 """SETUP > MOTOR TEST, redesigned 2026-11-24 after the DRONE_GCS actuator workspace (DRONE_SRC/DRONE_GCS/scripts/gcs/ui/motor_widget.py): the same three-card idea
 (the aircraft drawn top-down with each rotor where it really is | one output bar per motor | the bench test panel with its safety gates), drawn in the
-DroneForge theme (greys + one accent, amber = caution, red only for STOP ALL), for a Betaflight FC over ELRS.
+DroneLite theme (greys + one accent, amber = caution, red only for STOP ALL), for a Betaflight FC over ELRS.
 
 What it drives (nothing new on the FC side):
   * one motor at a time: nimbus_core.motor_test (MSP_SET_MOTOR over the radio, FC DISARMED only, hard ceiling 1100 us = 10 %, every press stops by itself after 2.5 s,

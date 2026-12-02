@@ -1,6 +1,6 @@
-# DroneForge Gazebo Simulation (v4.5 Firmware Core)
+# DroneLite Gazebo Simulation (v4.5 Firmware Core)
 
-This folder contains the complete Gazebo Harmonic simulation for DroneForge matching the exact physical airframe and sensors of the real drone.
+This folder contains the complete Gazebo Harmonic simulation for DroneLite matching the exact physical airframe and sensors of the real drone.
 
 ## Specifications Modeled
 - **All-Up-Weight (AUW)**: $0.3825\text{ kg}$ (~$382.5\text{ g}$)

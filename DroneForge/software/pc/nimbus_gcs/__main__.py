@@ -31,7 +31,7 @@ from .main_window import MainWindow, apply_dark
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(prog="nimbus_gcs", description="DroneForge ground control station (props off when arming is allowed!)")
+    ap = argparse.ArgumentParser(prog="nimbus_gcs", description="DroneLite ground control station (props off when arming is allowed!)")
     ap.add_argument("--port", help="serial port feeding the dongle's CRSF UART (default: first CP2102)")
     ap.add_argument("--connect", action="store_true", help="connect on start")
     ap.add_argument("--screenshot", metavar="PNG", help="render the window to a PNG after --seconds and exit (also works with QT_QPA_PLATFORM=offscreen)")

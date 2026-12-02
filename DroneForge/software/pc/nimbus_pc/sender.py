@@ -47,7 +47,7 @@ class SerialLink:
             fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             os.close(self.fd); self.fd = None
-            raise OSError(errno.EBUSY, f"{self.path} is already open in another DroneForge program (GCS, live, doctor...). "
+            raise OSError(errno.EBUSY, f"{self.path} is already open in another DroneLite program (GCS, live, doctor...). "
                                        f"Close it first: two programs on one serial port corrupt both")
         except OSError:
             pass                  # pseudo-terminals in tests may not support flock

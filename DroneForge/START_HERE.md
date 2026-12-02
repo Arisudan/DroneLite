@@ -1,4 +1,4 @@
-# DroneForge — START HERE
+# DroneLite — START HERE
 
 Read this first, whether you are a person or an AI model taking over the work. It explains what the project is, how the parts fit together, where every file lives, how to run and test it, what the rules are, and what is **proven versus still unproven**. Facts are dated; when this file and the code disagree, the code wins, then tell the owner.
 
@@ -8,7 +8,7 @@ State described: **2026-11-26**. Detailed running history: `HANDOFF.md` (section
 
 ## 1. What this is
 
-DroneForge is the owner's own replica of the "Nimbus" camera-based indoor drone system, adapted to one real drone. **Goal: autonomous indoor roaming using only the camera** (plus a range/flow sensor), flown through a ground-control station (GCS) on a laptop. It is verified in the Gazebo simulator first, then on the real drone.
+DroneLite is the owner's own replica of the "Nimbus" camera-based indoor drone system, adapted to one real drone. **Goal: autonomous indoor roaming using only the camera** (plus a range/flow sensor), flown through a ground-control station (GCS) on a laptop. It is verified in the Gazebo simulator first, then on the real drone.
 
 **The drone (real):** 3-inch quad, Matek H743 flight controller running Betaflight 4.5.4 plus our own firmware additions, MTF-02P range+optical-flow sensor on UART3, DJI O4 Pro camera (video goes by its own path, not the radio), ExpressLRS 2.4 GHz radio link, 4S LiPo.
 
