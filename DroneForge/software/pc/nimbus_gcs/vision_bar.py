@@ -116,9 +116,7 @@ class VisionBar(QWidget):
     def _aid(self) -> str:
         """Key frame when the drone holds still; the drift from it goes to the FC as MSP2_DF_POS_AID while it hovers (not in EXPLORE: the explorer steers then)."""
         core = self.win.model.core
-        dt = float(e.snap.get("depth_t", 0.0) or 0.0) if hasattr(e, "snap") else 0.0
-        if e.on["depth"] and dt > 0.0 and time.time() - dt < 0.8 and hasattr(core.autonomy, "feed_depth_obstacle"):
-            core.autonomy.feed_depth_obstacle(time.monotonic(), e.snap.get("front_obs_m")); e = self.engine
+        e = self.engine
         if self.aid_fw.update(getattr(core, "sess", None)) != "yes":            # older firmware (rev1) or no answer: never send the aid
             if hasattr(core, "clear_pos_aid"): core.clear_pos_aid()
             if e.has_anchor(): e.clear_anchor()
