@@ -225,9 +225,8 @@ class MainWindow(QMainWindow):
         self.sc_ws_next = sc("Ctrl+Right", lambda: self._step_workspace(1))
         self.sc_palette = sc("Ctrl+K", self.open_palette)
 
-    @staticmethod
-    def _editing() -> bool:
-        w = QApplication.focusWidget()
+    def _editing(self) -> bool:
+        w = QApplication.focusWidget() or self.focusWidget()          # the window's own focus widget when it is not the active window (X11 without a focus grant)
         return isinstance(w, (QLineEdit, QAbstractSpinBox, QPlainTextEdit, QTextEdit)) or (isinstance(w, QComboBox) and w.isEditable())
 
     def _number_key(self, i: int) -> None:
