@@ -25,7 +25,7 @@ class TestHoldLog(unittest.TestCase):
         hl.close(); rows = list(csv.reader(open(hl.path))); r = dict(zip(COLS, rows[-1]))
         self.assertAlmostEqual(float(r["sent_vel_fwd_mps"]), 0.15, delta=0.002); self.assertAlmostEqual(float(r["sent_vel_right_mps"]), -0.10, delta=0.002)
         self.assertEqual(r["steer_hz"], "0.0")                                           # the explorer listener is not running here
-        self.assertIn("fc_ch12_us", COLS); self.assertIn("fc_ch16_us", COLS); self.assertEqual(COLS[-1], "steer_senders"); self.assertEqual(COLS.index("events"), len(COLS) - 7)
+        self.assertIn("fc_ch12_us", COLS); self.assertIn("fc_ch16_us", COLS); self.assertEqual(COLS[-1], "dist_strength"); self.assertEqual(COLS.index("events"), len(COLS) - 12); self.assertIn("flow_fwd_mps", COLS); self.assertIn("flow_q", COLS)
 
     def test_disarmed_is_slow(self):
         d = tempfile.mkdtemp(); core = NimbusCore(); core.connect_sim(); self.addCleanup(core.disconnect)
