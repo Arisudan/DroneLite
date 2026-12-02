@@ -1,0 +1,12 @@
+t_s,source,phase,fc_armed,fc_mode,explore,sent_arm,sent_height_us,sent_mode_us,sent_aid_fwd_us,sent_aid_right_us,sent_aid_valid_us,core_aid_fwd_m,core_aid_right_m,core_aid_age_s,fc_ch5_us,fc_height_us,fc_mode_us,fc_aid_fwd_us,fc_aid_right_us,fc_aid_valid_us,fc_rc_age_s,fc_vfwd_mps,fc_vright_mps,range_m,range_age_s,pitch_deg,roll_deg,vo_anchor,vo_fresh_aid,vo_text,vo_state,vo_hz,vo_msg,mode_tile,safety_latch,events,sent_vel_fwd_mps,sent_vel_right_mps,fc_ch12_us,fc_ch16_us,steer_hz,steer_senders,flow_fwd_mps,flow_right_mps,flow_q,flow_ok,dist_strength
+-0.0,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,,0,0,,,,,pos_hold,,connected to /dev/pts/1,0.0,0.0,,,0.0,0,,,,,
+0.03,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,-4.3,-1.15,0,0,,,,,pos_hold,,attitude source: attitude frame (D4 stale or invalid),0.0,0.0,,,0.0,0,,,,,
+0.18,live,ready,1,ANGL,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,1.52,0.0,0.0,-1.15,0,0,,,,,pos_hold,,,0.0,0.0,,,0.0,0,0.046,-0.046,64,1,255
+0.3,live,ready,1,ANGL,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,1.53,0.02,2.86,-1.15,0,0,,,,,pos_hold,,,0.0,0.0,,,0.0,0,-0.015,0.015,64,1,255
+0.42,live,ready,1,ANGL,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,1.54,0.05,-4.3,-1.15,0,0,,,,,pos_hold,,,0.0,0.0,,,0.0,0,0.031,-0.031,64,1,255
+0.55,live,ready,1,ANGL,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,1.5,0.08,-1.43,-1.15,0,0,,,,,pos_hold,,,0.0,0.0,,,0.0,0,-0.03,0.03,64,1,255
+0.67,live,ready,1,ANGL,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,1.51,0.1,1.43,-1.15,0,0,,,,,pos_hold,,,0.0,0.0,,,0.0,0,0.015,-0.015,64,1,255
+0.79,live,ready,1,ANGL,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,1.53,0.02,-5.73,-1.15,0,0,,,,,pos_hold,,,0.0,0.0,,,0.0,0,0.0,0.0,64,1,255
+0.91,live,ready,1,ANGL,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,1.54,0.04,-2.86,-1.15,0,0,,,,,pos_hold,,,0.0,0.0,,,0.0,0,0.046,-0.046,64,1,255
+1.03,live,ready,1,ANGL,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,1.5,0.06,1.43,-1.15,0,0,,,,,pos_hold,,,0.0,0.0,,,0.0,0,-0.015,0.015,64,1,255
+1.15,live,ready,1,ANGL,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,1.51,0.08,4.3,-1.15,0,0,,,,,pos_hold,,,0.0,0.0,,,0.0,0,0.03,-0.03,64,1,255
