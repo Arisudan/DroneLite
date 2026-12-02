@@ -1,0 +1,201 @@
+t_s,source,phase,fc_armed,fc_mode,explore,sent_arm,sent_height_us,sent_mode_us,sent_aid_fwd_us,sent_aid_right_us,sent_aid_valid_us,core_aid_fwd_m,core_aid_right_m,core_aid_age_s,fc_ch5_us,fc_height_us,fc_mode_us,fc_aid_fwd_us,fc_aid_right_us,fc_aid_valid_us,fc_rc_age_s,fc_vfwd_mps,fc_vright_mps,range_m,pitch_deg,roll_deg,vo_anchor,vo_fresh_aid,vo_text,vo_state,vo_hz,vo_msg,mode_tile,safety_latch,events,sent_vel_fwd_mps,sent_vel_right_mps,fc_ch12_us,fc_ch16_us,steer_hz,steer_senders
+-0.0,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,connected to /dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0,0.0,0.0,,,0.0,0
+0.26,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+0.52,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+0.78,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+1.04,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+1.31,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+1.57,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+1.83,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+2.09,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+2.35,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+2.61,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+2.87,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+3.13,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+3.39,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+3.65,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+3.91,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+4.18,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+4.43,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+4.69,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+4.95,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+5.21,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+5.48,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+5.73,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+5.99,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+6.25,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+6.51,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+6.77,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+7.03,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+7.29,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+7.55,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+7.81,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+8.08,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+8.33,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+8.59,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+8.85,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+9.11,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+9.37,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+9.63,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+9.89,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+10.15,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+10.41,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+10.68,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+10.93,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+11.19,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+11.45,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+11.71,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+11.98,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+12.23,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+12.49,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+12.75,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+13.01,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+13.28,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+13.53,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+13.79,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+14.05,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+14.31,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+14.57,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+14.83,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+15.09,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+15.35,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+15.61,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+15.88,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+16.13,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+16.39,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+16.65,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+16.91,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+17.18,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+17.43,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+17.69,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+17.95,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+18.21,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+18.48,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+18.73,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+18.99,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+19.25,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+19.51,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+19.78,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+20.03,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+20.29,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+20.55,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+20.81,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+21.08,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+21.33,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+21.59,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+21.85,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+22.11,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+22.38,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+22.63,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+22.89,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+23.15,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+23.41,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+23.68,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+23.93,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+24.19,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+24.45,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+24.71,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+24.97,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+25.23,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+25.49,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+25.75,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+26.01,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+26.28,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+26.55,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+26.81,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+27.08,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+27.33,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+27.59,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+27.85,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+28.11,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+28.38,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+28.63,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+28.89,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+29.15,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+29.41,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+29.68,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+29.93,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+30.19,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,,off,0.0,,pos_hold,,,0.0,0.0,,,0.0,0
+30.45,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,loading,0.0,loading the model...,pos_hold,,,0.0,0.0,,,0.0,0
+30.71,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,loading,0.0,loading the model...,pos_hold,,,0.0,0.0,,,0.0,0
+30.98,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,loading,0.0,loading the model...,pos_hold,,,0.0,0.0,,,0.0,0
+31.23,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,loading,0.0,loading the model...,pos_hold,,,0.0,0.0,,,0.0,0
+31.49,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,loading,0.0,loading the model...,pos_hold,,,0.0,0.0,,,0.0,0
+31.75,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,loading,0.0,loading the model...,pos_hold,,,0.0,0.0,,,0.0,0
+32.01,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,loading,0.0,loading the model...,pos_hold,,,0.0,0.0,,,0.0,0
+32.28,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,3.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+32.53,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,6.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+32.79,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,10.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+33.04,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,13.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+33.3,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,13.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+33.56,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,15.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+33.82,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,19.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+34.08,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,21.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+34.34,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,21.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+34.6,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,20.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+34.86,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,24.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+35.12,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,24.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+35.38,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,29.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+35.64,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,29.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+35.9,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+36.16,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,33.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+36.42,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,35.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+36.68,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,31.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+36.94,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+37.2,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+37.46,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+37.72,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+37.98,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+38.24,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+38.5,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+38.76,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+39.02,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+41.06,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: no FC connection,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,disconnected | connected to /dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0,0.0,0.0,,,0.0,0
+41.32,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+41.59,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+41.84,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+42.1,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+42.36,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+42.62,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+42.88,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+43.14,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+43.4,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.5,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+43.66,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+43.92,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+44.18,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+44.44,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+44.7,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+44.96,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+45.22,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+45.48,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+45.74,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+46.0,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+46.26,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+46.52,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+46.78,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+47.04,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+47.3,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+47.56,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+47.82,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+48.08,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+48.34,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+48.6,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+48.86,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+49.12,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+49.38,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+49.64,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+49.9,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+50.16,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+50.42,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+50.68,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+50.94,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+51.2,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+51.46,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+51.72,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+51.98,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+52.24,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+52.5,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+52.76,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+53.02,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+53.28,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
+53.54,live,ready,0,,0,0,988,1500,1500,1500,1500,,,,,,,,,,,,,,,,0,0,position aid: checking the FC firmware,on,30.0,ready: the key frame is set when the drone hovers still,pos_hold,,,0.0,0.0,,,0.0,0
