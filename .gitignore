@@ -1,0 +1,3 @@
+# raw FC blackbox logs stay local: tools_scripts/push_logs.sh pushes them compressed and tagged (<host>__NAME.BFL.gz)
+DroneForge/docs/fc_logs/**/*.BFL
+DroneForge/docs/fc_logs/**/*.bfl

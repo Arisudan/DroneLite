@@ -31,3 +31,17 @@ On an NVIDIA machine `python3 gazebo/vision/depth_server.py` must print `CUDAExe
     cd ~/DroneLite && git pull
     rsync -a --exclude='/README.md' --exclude='.git*' ~/DroneLite/DroneForge/ ~/Music/DroneForge/
 `--exclude='/README.md'` keeps your local README.md (with the real binding phrase). Run `./setup_new_laptop.sh` once if absolute paths changed.
+
+## Flight logs through GitHub (2026-12-02)
+The two laptops share FLIGHT LOGS through the same repository, so the logs of a flight flown on the RTX laptop can be read on the other laptop (and by Claude) after a pull.
+
+| Where | Command | What it does |
+|---|---|---|
+| RTX laptop, after a flight and `df.py logs --free` | `cd ~/DroneLite/DroneForge && tools_scripts/push_logs.sh` | copies the new hold csv, recorder files and FC logs (`<host>__LOGxxxxx_....BFL.gz`, compressed, tagged with the laptop name) into git, commits and pushes (`--dry-run` shows what would go; `--since YYYYMMDD`, default 20261130) |
+| This laptop | `~/DroneLite_push` is the clone: `~/Music/DroneForge/tools_scripts/pull_logs.sh` | `git pull`, then copies only NEW files into `~/Music/DroneForge/docs/` (unpacks the BFL; never overwrites; skips logs tagged with this laptop's name) |
+
+- Raw `.BFL` files are git-ignored (root `.gitignore`); only the compressed, tagged copies are committed, so `LOG00001_053000.BFL` from two laptops never collides.
+- Sizes: the FC logs compress to about a third (~2-6 MB each); a flying day adds roughly 30-80 MB to the repository. GitHub recommends < 1 GB: when it grows, push only the recent days (`--since`) and keep older logs local.
+- Safety: files over 90 MB are refused; if `~/.config/droneforge/no_push_patterns.txt` exists (one secret string per line: the ELRS binding phrase, the UID in decimal and hex) a log containing any of them is NOT committed. Create that file on EVERY laptop that pushes (on this laptop it exists; the existing logs were scanned: none contain the phrase or UID).
+- **The repository is public**: pushed logs are public. They contain no binding phrase / UID, but the event texts hold the Linux user name, home paths and the USB dongle's id string. For private logs use a separate PRIVATE repository and clone it as `DF_REPO` (`DF_REPO=~/DroneLite-logs tools_scripts/push_logs.sh`; `DF_REPO=~/DroneLite-logs-clone tools_scripts/pull_logs.sh`).
+- Code still travels with `~/Music/publish_dronelite.sh` (docs/ is not part of it except the 2.10.0 analysis file).
