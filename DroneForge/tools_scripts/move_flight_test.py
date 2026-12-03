@@ -8,7 +8,7 @@ Run it INSTEAD of the GCS (only one program can hold the radio port: close the G
 Before you start: the FC USB cable is UNPLUGGED (it refuses to start if it sees the FC on USB), a full pack, a mark on the floor under the drone's centre,
 nose pointing at a fixed spot, clear space of 2 m around, a hand on the transmitter / ready to press S.
 While it runs, at any prompt or wait you can type + Enter:   L = land now      S = SAFE (cuts the motors, the drone drops)
-Ctrl+C = land;  Ctrl+C twice = SAFE.  A refusal or timeout at any step lands the drone and ends the script."""
+Ctrl+C = by height: above 0.15 m it LANDS, at or below 0.15 m (or still on the ground) it DISARMS at once; Ctrl+C again while landing = SAFE.  A refusal or timeout at any step lands the drone and ends the script."""
 from __future__ import annotations
 
 import argparse
@@ -25,6 +25,7 @@ from nimbus_core.core import NimbusCore          # noqa: E402
 
 HEIGHT_M, LEG_M, SPEED_MPS = 0.5, 0.5, 0.10
 HOVER_TOL_M, HOVER_STEADY_S = 0.07, 3.0
+LOW_M = 0.15                                     # Ctrl+C at or below this height (or not flying yet): disarm at once; above it: land
 SETTLE_S = 3.0                                   # hover time after a move before the "at the new spot" prompt
 T_ARM_S, T_CLIMB_S, T_MOVE_S, T_LAND_S = 40.0, 30.0, 25.0, 45.0
 
@@ -175,7 +176,11 @@ def main() -> int:
     except Abort as ab:
         how, why = ab.how, ab.why
     except KeyboardInterrupt:
-        how, why = "land", "Ctrl+C"
+        try:
+            ph = f.state().phase; h = f.height()
+        except Exception: ph, h = "", None
+        flying = ph in ("takeoff", "climbing", "holding", "landing") and h is not None and h > LOW_M
+        how, why = ("land", f"Ctrl+C at {h:.2f} m: landing") if flying else ("safe", f"Ctrl+C on the ground or low (phase {ph or '?'}, height {'?' if h is None else format(h, '.2f')} m): disarming")
     if how:
         print(f"\nABORT ({why}): " + ("SAFE, motors off" if how == "safe" else "landing"))
         try:
