@@ -37,7 +37,7 @@ class Abort(Exception):
 class Flight:
     def __init__(self, core: NimbusCore, sleep=time.sleep):
         self.core, self.d, self.sleep = core, core.director, sleep
-        self.acc = {"ekf_f": 0.0, "ekf_r": 0.0, "flow_f": 0.0, "flow_r": 0.0}; self._last = time.monotonic(); self.recording = False
+        self.acc = {"ekf_f": 0.0, "ekf_r": 0.0, "flow_f": 0.0, "flow_r": 0.0}; self._last = time.monotonic(); self.recording = False; self.speed = SPEED_MPS
 
     # -- one tick of the core (must run all the time while armed: the safety checks and the controller live in it)
     def tick(self) -> None:
@@ -120,7 +120,7 @@ class Flight:
 
     def move(self, fwd: float, right: float, label: str) -> dict:
         self.acc = {k: 0.0 for k in self.acc}; self.recording = True
-        res = self.d.move([(fwd, right)], SPEED_MPS); print("  ", res.message)
+        res = self.d.move([(fwd, right)], self.speed); print("  ", res.message)
         if not res.ok: self.recording = False; raise Abort("land", "move refused: " + res.message)
         self.pump(0.5)
         self.wait_until(lambda: not self.core.autonomy.move_status()["active"], T_MOVE_S, f"the {label} move to finish")
@@ -160,6 +160,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port"); ap.add_argument("--sim", action="store_true", help="in-process simulator, no hardware (test of this script)")
     ap.add_argument("--hover", type=float, default=0.0, metavar="SECS", help="no moves: hover this many seconds, then land (drift baseline)")
+    ap.add_argument("--speed", type=float, default=SPEED_MPS, metavar="M/S", help="leg speed 0.05..0.50 m/s (Slow 0.25, Normal 0.35, Fast 0.50; default 0.10)")
     ap.add_argument("--legs", default="0.5,0;0,0.5", metavar="F,R;F,R", help='legs in metres, forward,right per leg, one flight, Enter before each (default "0.5,0;0,0.5")')
     a = ap.parse_args()
     print("THIS ARMS THE DRONE: the motors will spin. Props on. Keep clear, hand ready.\n")
@@ -171,7 +172,7 @@ def main() -> int:
         if not port: print("no radio dongle in /dev/serial/by-id (is the GCS still running? close it first)"); return 1
         try: core.connect(port)
         except Exception as e: print("cannot connect:", e); return 1
-    f = Flight(core)
+    f = Flight(core); f.speed = a.speed
     res: dict = {}; how = None; why = ""
     try:
         print("connecting, waiting for telemetry (10 s)...")

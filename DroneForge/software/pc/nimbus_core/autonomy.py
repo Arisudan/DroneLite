@@ -341,7 +341,7 @@ class HoverAutonomy:
         """One control tick of a running move: the wanted body speed on CH12 / CH16 (CH11 = velocity mode), centred sticks, yaw untouched."""
         m = self.move; k = self._kin
         if self.ctl.state != HoverState.HOVER: self._finish_move("height hold left HOVER"); return cmd
-        if m.leg.forward_m > 0.05 and self._depth_obs is not None and now - self._depth_obs_t <= self.DEPTH_STALE_S and self._depth_obs < self.DEPTH_STOP_M:
+        if m.leg.forward_m > 0.05 and self._depth_obs is not None and now - self._depth_obs_t <= self.DEPTH_STALE_S and self._depth_obs < self.DEPTH_STOP_M + max(0.0, m.speed - 0.25) * 3.0:        # faster legs need more braking room: +0.75 m at 0.50 m/s
             self._finish_move(f"obstacle {self._depth_obs:.2f} m ahead"); return cmd
         if k is not None and k[0] > self._move_fed:
             self._move_fed = k[0]

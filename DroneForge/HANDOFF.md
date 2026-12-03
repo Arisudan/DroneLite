@@ -323,3 +323,8 @@ Why: roam.py control="lqr" outputs TILT-ANGLE sticks from a PC lateral LQR (tune
 - Not verified: any flight; FC read 7% of the flow vs 40% in the zero-noise replay, so the real gain may be smaller. Rollback = v4.9.1 bin.
 
 - 6ai update (2026-12-03): v4.9.2-biasq FLASHED by the owner go-ahead; flash output: config identical to the pre-flash backup, debug_mode DF_HOLD, build date Dec 3 2026 13:30:05. First flash attempts were refused ("FC did not answer") until the FC USB was replugged (log mode after df.py logs). Not flown yet. Next: bench, then move_flight_test.py --hover 30 on a fresh pack; compare with the baseline drift (raw flow -1.28 f / -1.08 r over 30 s, EKF -0.02 / +0.11).
+
+## 6aj (2026-12-03, Claude) firmware v4.9.3-fast BUILT, NOT FLASHED + speed presets
+- Owner: the MOVE felt slow, not Nimbus/FPV-like (GCS flight 161152, speed 0.10 m/s; tape 0.95 f / 0.95 r). Limits found: FC vel_max 0.30 m/s, max_deg 4; PC MAX_SPEED 0.25. Wire limit 0.50 m/s (1 us = 1 mm/s over 1000..2000 us).
+- v4.9.3-fast: vel_max 0.50, new vel_deg 6 (velocity mode only). PC: MAX_SPEED 0.50, Slow/Normal/Fast presets (0.25/0.35/0.50 m/s with accel+jerk 0.35/0.8, 0.55/1.25, 0.80/2.0), depth stop +0.75 m at 0.5 m/s, mapper VEL_MAX 0.50. Tests: test_moves 24 passed. Not flown above 0.30 m/s.
+- Build recipe pitfall: the flags OPTIONS="USE_EKF USE_EKF_BARO USE_RANGEFINDER USE_RANGEFINDER_OPTFLOW_MTF USE_OPTICALFLOW NIMBUS_SEND_STATE", toolchain_x86, clean obj.

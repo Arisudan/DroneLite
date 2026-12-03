@@ -1,0 +1,48 @@
+--- /home/htic/droneforge/backups/xy_hold_core.pre_v493.c	2026-11-30 12:55:45.854866498 +0530
++++ xy_hold_core.c	2026-12-03 16:35:52.829134041 +0530
+@@ -10,7 +10,7 @@
+     p->test_deg = 2.5f; p->test_s = 0.8f; p->test_min_dv = 0.08f; p->calm_speed = 0.50f; p->calm_s = 0.5f;
+     p->runaway_speed = 1.0f; p->runaway_s = 1.0f; p->runaway_pos = 2.5f;
+     p->skip_test = 1.0f;
+-    p->stick_db = 2.0f; p->brake_speed = 0.15f; p->brake_s = 0.2f; p->aid_max_m = 3.0f; p->climb_trim = 3.0f; p->climb_aid = 1.0f; p->vel_max = 0.30f; p->vel_ki = 1.0f;      /* stick_db 2.0 = stick-through can never trigger (the stick is +-1.0), as v4.6-rev1. v4.7.4R: climb_trim 3 deg/m = the level trim is learned from the drift speed during the take-off climb (v4.7.3R: 0), so POS HOLD starts with the level error compensated. The VO aid (aid_max_m) is kept */
++    p->stick_db = 2.0f; p->brake_speed = 0.15f; p->brake_s = 0.2f; p->aid_max_m = 3.0f; p->climb_trim = 3.0f; p->climb_aid = 1.0f; p->vel_max = 0.50f; p->vel_deg = 6.0f; p->vel_ki = 1.0f;      /* stick_db 2.0 = stick-through can never trigger (the stick is +-1.0), as v4.6-rev1. v4.7.4R: climb_trim 3 deg/m = the level trim is learned from the drift speed during the take-off climb (v4.7.3R: 0), so POS HOLD starts with the level error compensated. The VO aid (aid_max_m) is kept */
+ }
+ 
+ void xyStart(xyState_t *s) { memset(s, 0, sizeof(*s)); s->active = true; }
+@@ -127,13 +127,14 @@
+     s->stick_on = false; s->braking = false; s->t_brake = 0.0f; s->aid_used = false;
+     s->p[0] = s->p[1] = 0.0f;                                         /* no position term: the command's end point is the next hold point */
+     const float vm = p->vel_max > 0.0f ? p->vel_max : 0.30f;
++    const float md = p->vel_deg > 0.0f ? p->vel_deg : p->max_deg;       /* v4.9.3: the velocity mode's own tilt limit */
+     const float vr[2] = { clampf_(vref_f, -vm, vm), clampf_(vref_r, -vm, vm) };
+     const float v[2] = { forward, right };
+     const float spd = sqrtf(forward * forward + right * right);
+     s->t_run = spd > p->runaway_speed ? s->t_run + dt : (s->t_run > dt ? s->t_run - dt : 0.0f);
+     if (s->t_run > p->runaway_s) { s->disabled = true; s->out[0] = s->out[1] = 0.0f; return; }
+     if (p->ki > 1e-6f && p->vel_ki > 0.0f) {                       /* the speed-error integral lives in s->i (deg = ki * i): it learns the level trim, and is kept after the command ends */
+-        const float lim = p->max_deg / p->ki;
++        const float lim = md / p->ki;
+         for (int ax = 0; ax < 2; ax++) {
+             const float e = v[ax] - vr[ax];
+             if (!s->axis_off[ax] && fabsf(e) < 0.20f) s->i[ax] = clampf_(s->i[ax] + e * dt * (p->vel_ki / p->ki), -lim, lim);
+@@ -143,7 +144,7 @@
+     for (int ax = 0; ax < 2; ax++) {
+         if (s->axis_off[ax]) continue;
+         const float sg = s->sign[ax] != 0.0f ? s->sign[ax] : 1.0f;     /* nominal signs until the (normally skipped) self-test has run */
+-        out[ax] = clampf_(-sg * (p->kv * (v[ax] - vr[ax]) + p->ki * s->i[ax]), -p->max_deg, p->max_deg);
++        out[ax] = clampf_(-sg * (p->kv * (v[ax] - vr[ax]) + p->ki * s->i[ax]), -md, md);
+     }
+     s->out[0] = out[1]; s->out[1] = out[0];
+     *pitch_deg = out[0]; *roll_deg = out[1];
+--- /home/htic/droneforge/backups/xy_hold_core.pre_v493.h	2026-11-30 12:55:45.856011585 +0530
++++ xy_hold_core.h	2026-12-03 16:35:52.829014495 +0530
+@@ -26,7 +26,8 @@
+     float climb_trim;               /* 3.0 deg/m: during the take-off climb (no position hold yet) the level trim is learned from the drift speed: trim += climb_trim * speed * dt,
+                                        so the hold starts with the level error already compensated (v4.6-rev1: the first ~0.4 m of drift after the hand-over came from it) */                /* v4.5 rev2: > 0.5 = no sign self-test, the nominal sign is used from the start. The test leans the drone 2.5 deg on both axes for 0.8 s (a visible move forward and right at take-off) and the nominal sign has been confirmed on the real drone in many flights; the runaway guard still switches the loop off if it were wrong */
+     float climb_aid;                /* v4.8: 1 = the PC position aid (VO, key frame set ON THE GROUND) also acts during the take-off climb (position term kp * aid), not only in the hold */
+-    float vel_max;                  /* v4.9: 0.30 m/s, the largest commanded speed the velocity mode accepts (the GCS caps it lower) */
++    float vel_max;                  /* v4.9: the largest commanded speed the velocity mode accepts (v4.9.3: 0.50 m/s, the most the CH12/CH16 command can carry; v4.9: 0.30; the GCS caps it itself) */
++    float vel_deg;                  /* v4.9.3: the tilt limit of the VELOCITY mode only (deg, 6.0): faster legs need more tilt than the 4 deg of the position hold (max_deg) */
+     float vel_ki;                   /* v4.9: 1.0 deg per metre of integrated speed error: removes a constant level error / sensor scale error in the velocity mode (gated: only for speed errors below 0.20 m/s) */
+ } xyParams_t;
+ 

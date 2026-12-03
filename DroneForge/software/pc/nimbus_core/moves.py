@@ -22,7 +22,18 @@ from .roam import SpeedProfile
 MAX_LEG_M = 3.0                 # one leg, either axis
 MAX_LEGS = 6
 MAX_TOTAL_M = 8.0               # sum of the leg lengths
-MIN_SPEED_MPS, MAX_SPEED_MPS = 0.05, 0.25
+MIN_SPEED_MPS, MAX_SPEED_MPS = 0.05, 0.50      # 0.50 m/s = the largest speed the FC command can carry (CH12/CH16: 1 us = 1 mm/s, 1000..2000 us); firmware v4.9.3 vel_max 0.50
+PRESETS = {"Slow": (0.25, 0.35, 0.8), "Normal": (0.35, 0.55, 1.25), "Fast": (0.50, 0.80, 2.0)}      # speed m/s, accel m/s^2, jerk m/s^3: Nimbus's waypoint-speed presets (01_electron-app.md s2.5; its Rocketship 1.0 m/s does not fit this command)
+
+
+def limits_for_speed(speed_mps: float) -> Tuple[float, float]:
+    """(accel, jerk) for a leg speed: Slow numbers up to 0.25 m/s, rising linearly through Normal (0.35) to Fast (0.50 m/s)."""
+    pts = sorted((v, a, j) for v, a, j in PRESETS.values()); s = float(speed_mps)
+    if s <= pts[0][0]: return pts[0][1], pts[0][2]
+    for (v0, a0, j0), (v1, a1, j1) in zip(pts, pts[1:]):
+        if s <= v1:
+            k = (s - v0) / (v1 - v0); return a0 + k * (a1 - a0), j0 + k * (j1 - j0)
+    return pts[-1][1], pts[-1][2]
 DEFAULT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "config", "moves.json")
 
 
@@ -62,14 +73,15 @@ class MoveTracker:
     LOST_S = 2.0                # ... and this long: the move fails
     CROSS_DEAD_M = 0.02         # no sideways correction inside this distance of the leg line
 
-    def __init__(self, legs, speed_mps: float, accel: float = 0.35, jerk: float = 0.8, cal: Optional[dict] = None) -> None:
+    def __init__(self, legs, speed_mps: float, accel: Optional[float] = None, jerk: Optional[float] = None, cal: Optional[dict] = None) -> None:
         ok, why = validate(legs, speed_mps)
         if ok is None: raise ValueError(why)
         self.cal = dict(cal) if cal is not None else load_calibration()                 # scale_fwd / scale_right / coast_m from config/moves.json (calibrated with a tape measure)
         self.closed = float(self.cal.get("closed_loop", 0.0)) >= 0.5; self.glide_s = float(self.cal.get("glide_s", 1.2))
         self.cross_gain = float(self.cal.get("cross_gain", 0.0)); self.cross_max = float(self.cal.get("cross_max", 0.06))
-        self.legs: List[Leg] = ok; self.speed = float(speed_mps); self.accel = accel
-        self.prof = SpeedProfile(accel, jerk)
+        self.legs: List[Leg] = ok; self.speed = float(speed_mps)
+        la, lj = limits_for_speed(self.speed); self.accel = la if accel is None else accel                  # faster legs get the Normal / Fast acceleration and jerk
+        self.prof = SpeedProfile(self.accel, lj if jerk is None else jerk)
         self.i = 0; self.dx = self.dy = 0.0                                          # distance flown on this leg (forward, right), m
         self.cmd_dist = 0.0                                                          # commanded distance on this leg (m), bounds under-reading EKF
         self.state = "running"; self.reason = ""

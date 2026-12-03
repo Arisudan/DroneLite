@@ -19,7 +19,7 @@ V49 = os.path.join(ROOT, "tools_scripts", "fc_hold_sim", "libhh_v49.so")
 class TestValidate(unittest.TestCase):
     def test_accepts_and_rejects(self):
         ok, why = MV.validate([(1.0, 0.0), (0.0, 0.5)], 0.15); self.assertEqual(why, ""); self.assertEqual(len(ok), 2)
-        for legs, spd in (([], 0.15), ([(4.0, 0.0)], 0.15), ([(1, 0)], 0.5), ([(1, 0)], 0.01), ([(float("nan"), 0)], 0.15), ([("a", 0)], 0.15), ([(0.0, 0.01)], 0.15),
+        for legs, spd in (([], 0.15), ([(4.0, 0.0)], 0.15), ([(1, 0)], 0.6), ([(1, 0)], 0.01), ([(float("nan"), 0)], 0.15), ([("a", 0)], 0.15), ([(0.0, 0.01)], 0.15),
                           ([(3, 0)] * 4, 0.15), ([(1, 0)] * 7, 0.15)):
             r, why = MV.validate(legs, spd); self.assertIsNone(r, (legs, spd)); self.assertTrue(why)
         r, _ = MV.validate([(1.0, 0.0), (0.0, 0.0), (0.0, 0.5)], 0.15); self.assertEqual(len(r), 2)           # an empty row is skipped
@@ -113,6 +113,17 @@ class TestTracker(unittest.TestCase):
         tr = MV.MoveTracker([(0.5, 0.0)], 0.10, cal=self.OL); t = 0.0; vf = vr = 0.0
         for _ in range(200):
             t += 0.02; tr.feed(t, 0.0, 0.4); cf, cr = tr.step(t); self.assertEqual(cr, 0.0)
+
+    def test_presets_and_acceleration_limits_follow_the_speed(self):
+        self.assertEqual(MV.MAX_SPEED_MPS, 0.50); self.assertEqual(MV.PRESETS["Slow"], (0.25, 0.35, 0.8)); self.assertEqual(MV.PRESETS["Fast"], (0.50, 0.80, 2.0))
+        a0, j0 = MV.limits_for_speed(0.10); a1, j1 = MV.limits_for_speed(0.25); a2, j2 = MV.limits_for_speed(0.35); a3, j3 = MV.limits_for_speed(0.50); a4, j4 = MV.limits_for_speed(0.42)
+        self.assertEqual((a0, j0), (0.35, 0.8)); self.assertEqual((a1, j1), (0.35, 0.8)); self.assertEqual((a2, j2), (0.55, 1.25)); self.assertEqual((a3, j3), (0.80, 2.0)); self.assertTrue(0.55 < a4 < 0.80 and 1.25 < j4 < 2.0)
+        self.assertEqual(MV.MoveTracker([(0.5, 0.0)], 0.10, cal=self.CL).accel, 0.35); self.assertEqual(MV.MoveTracker([(1.0, 0.0)], 0.50, cal=self.CL).accel, 0.80)
+
+    def test_fast_legs_stop_on_the_measured_distance(self):
+        for speed, gain, dist in ((0.35, 1.3, 1.0), (0.50, 1.2, 1.5), (0.50, 0.8, 1.0)):
+            tr = MV.MoveTracker([(dist, 0.0)], speed, cal=self.CL); _t, maxv, track = _fly(tr, gain=gain); x, y = self._flown(track)
+            self.assertEqual(tr.state, "done", (speed, tr.reason)); self.assertAlmostEqual(x, dist, delta=0.2, msg=f"speed {speed} gain {gain}: {x:.2f} for {dist}"); self.assertAlmostEqual(y, 0.0, delta=0.1)
 
     def test_the_speed_estimate_does_not_change_the_distance_it_is_open_loop(self):
         for vs in (0.25, 0.4, 0.8, 1.25):                                                      # the FC speed reads 75 % low ... 25 % high: the flown distance stays the commanded 1.0 m

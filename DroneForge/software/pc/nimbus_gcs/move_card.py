@@ -77,7 +77,12 @@ class MoveCard(Card):
         sp = QHBoxLayout(); sp.setContentsMargins(0, 2, 0, 0); sp.setSpacing(6)
         lab = QLabel("Speed"); lab.setObjectName("faint"); sp.addWidget(lab)
         self.speed_box = NumField(speed, MV.MIN_SPEED_MPS, MV.MAX_SPEED_MPS); self.speed_box.setFixedWidth(64); self.speed_box.setMinimumHeight(28); sp.addWidget(self.speed_box)
-        u = QLabel("m/s"); u.setObjectName("faint"); sp.addWidget(u); sp.addStretch(1)
+        u = QLabel("m/s"); u.setObjectName("faint"); sp.addWidget(u)
+        self.preset_btns = []
+        for name, (pv, pa, pj) in MV.PRESETS.items():                          # Nimbus-style speed presets: one click sets the speed (the acceleration and jerk follow the speed)
+            pb = QPushButton(name); pb.setMinimumHeight(28); pb.setCursor(Qt.CursorShape.PointingHandCursor)
+            pb.setToolTip(f"{name}: {pv:.2f} m/s, acceleration {pa:g} m/s2, jerk {pj:g} m/s3"); pb.clicked.connect(lambda _=False, v=pv: self.speed_box.setValue(v)); sp.addWidget(pb); self.preset_btns.append(pb)
+        sp.addStretch(1)
         self.btn_add = QPushButton("+  Add leg"); self.btn_add.setMinimumHeight(28); self.btn_add.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_add.setToolTip("Add another leg (up to 4): it is flown after the one above"); self.btn_add.clicked.connect(self._add_leg); sp.addWidget(self.btn_add)
         self.body.addLayout(sp)
@@ -116,7 +121,7 @@ class MoveCard(Card):
         for f in (self.speed_box, self.step_box): f.setFont(T.f_mono(11))
         small = (f"QPushButton{{background:{T.BG};color:{T.TXT};border:1px solid {T.HAIR2};border-radius:4px;padding:0 8px;}}"
                  f"QPushButton:hover{{border-color:{T.ACC};color:{T.ACC};}} QPushButton:disabled{{color:{T.DISABLED};border-color:{T.HAIR};}}")
-        for b in [b for b, _, _ in self.quick_btns] + [self.btn_add] + self.rem_btns: b.setFont(T.f_mono(11)); b.setStyleSheet(small)
+        for b in [b for b, _, _ in self.quick_btns] + [self.btn_add] + self.rem_btns + self.preset_btns: b.setFont(T.f_mono(11)); b.setStyleSheet(small)
         self.btn_run.clicked.connect(self._run); self.btn_stop.clicked.connect(self.stopRequested.emit)
         self.set_state(False, False, "")
 
@@ -160,7 +165,7 @@ class MoveCard(Card):
     def set_state(self, can_run: bool, running: bool, text: str) -> None:
         self.btn_run.setEnabled(can_run and not running); self.btn_stop.setEnabled(running)
         for b, _, _ in self.quick_btns: b.setEnabled(can_run and not running)
-        for w in self.fwd + self.right + [self.speed_box, self.step_box]: w.setEnabled(not running)
+        for w in self.fwd + self.right + [self.speed_box, self.step_box] + self.preset_btns: w.setEnabled(not running)
         self.btn_add.setEnabled(not running and self._visible_rows < ROWS)
         for b in self.rem_btns: b.setEnabled(not running)
         self.set_meta(text) if hasattr(self, "set_meta") else None
