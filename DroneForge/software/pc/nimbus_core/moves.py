@@ -22,8 +22,8 @@ from .roam import SpeedProfile
 MAX_LEG_M = 3.0                 # one leg, either axis
 MAX_LEGS = 6
 MAX_TOTAL_M = 8.0               # sum of the leg lengths
-MIN_SPEED_MPS, MAX_SPEED_MPS = 0.05, 0.50      # 0.50 m/s = the largest speed the FC command can carry (CH12/CH16: 1 us = 1 mm/s, 1000..2000 us); firmware v4.9.3 vel_max 0.50
-PRESETS = {"Slow": (0.25, 0.35, 0.8), "Normal": (0.35, 0.55, 1.25), "Fast": (0.50, 0.80, 2.0)}      # speed m/s, accel m/s^2, jerk m/s^3: Nimbus's waypoint-speed presets (01_electron-app.md s2.5; its Rocketship 1.0 m/s does not fit this command)
+MIN_SPEED_MPS, MAX_SPEED_MPS = 0.05, 0.49      # 0.49 m/s: the FC command carries 0.50 at most (CH12/CH16: 1 us = 1 mm/s, 1000..2000 us) and rejects 2001 us (see nimbus_pc/mapper.py VEL_MAX_MPS); firmware v4.9.3 vel_max 0.50
+PRESETS = {"Slow": (0.25, 0.35, 0.8), "Normal": (0.35, 0.55, 1.25), "Fast": (0.48, 0.80, 2.0)}      # speed m/s, accel m/s^2, jerk m/s^3: Nimbus's waypoint-speed presets (01_electron-app.md s2.5; its Rocketship 1.0 m/s does not fit this command)
 
 
 def limits_for_speed(speed_mps: float) -> Tuple[float, float]:
@@ -69,15 +69,15 @@ class MoveTracker:
     """feed(now, vf, vr) every time the FC speed arrives; step(now) every control tick -> (wanted forward m/s, wanted right m/s). state: running | done | failed (reason in .reason)."""
     TOL_M = 0.08                # a leg is done within this distance of its end
     HOLD_S = 0.6                # stand still this long between legs
-    STALE_S = 0.5               # no FC speed for this long: stop commanding (the FC holds)
-    LOST_S = 2.0                # ... and this long: the move fails
+    STALE_S = 1.0               # no FC speed for this long: the last command is KEPT (12-03: telemetry gaps of 0.9 s at 0.35 m/s made the old 0.5 s rule zero the command and restart the ramp); after it the command ramps down
+    LOST_S = 2.5                # ... and this long without any FC speed: the move fails
     CROSS_DEAD_M = 0.02         # no sideways correction inside this distance of the leg line
 
     def __init__(self, legs, speed_mps: float, accel: Optional[float] = None, jerk: Optional[float] = None, cal: Optional[dict] = None) -> None:
         ok, why = validate(legs, speed_mps)
         if ok is None: raise ValueError(why)
         self.cal = dict(cal) if cal is not None else load_calibration()                 # scale_fwd / scale_right / coast_m from config/moves.json (calibrated with a tape measure)
-        self.closed = float(self.cal.get("closed_loop", 0.0)) >= 0.5; self.glide_s = float(self.cal.get("glide_s", 1.2))
+        self.closed = float(self.cal.get("closed_loop", 0.0)) >= 0.5; self.glide_s = float(self.cal.get("glide_s", 2.0))
         self.cross_gain = float(self.cal.get("cross_gain", 0.0)); self.cross_max = float(self.cal.get("cross_max", 0.06))
         self.legs: List[Leg] = ok; self.speed = float(speed_mps)
         la, lj = limits_for_speed(self.speed); self.accel = la if accel is None else accel                  # faster legs get the Normal / Fast acceleration and jerk
@@ -113,6 +113,10 @@ class MoveTracker:
         u0, u1 = l.forward_m / ln, l.right_m / ln
         return ln, self.dx * u0 + self.dy * u1, self._v[0] * u0 + self._v[1] * u1
 
+    def _unit(self):
+        l = self.leg; ln = l.length_m
+        return (l.forward_m / ln, l.right_m / ln) if ln > 1e-9 else (0.0, 0.0)
+
     @property
     def remaining_m(self) -> float:
         if self.closed:
@@ -135,11 +139,15 @@ class MoveTracker:
         if self.state != "running": return 0.0, 0.0
         dt = 0.02 if self._t_last_step is None else min(max(now - self._t_last_step, 0.005), 0.1); self._t_last_step = now
         if self._t_leg0 is None: self._t_leg0 = now
-        if self._t_last_feed is None or now - self._t_last_feed > self.STALE_S:        # no speed from the FC: stop commanding; fail if it stays missing
-            self._t_stale0 = self._t_stale0 if self._t_stale0 is not None else now
-            self.prof.v = 0.0; self.prof.a = 0.0
-            if now - self._t_stale0 > self.LOST_S: self._fail("no speed data from the FC")
-            return 0.0, 0.0
+        if self._t_last_feed is None or now - self._t_last_feed > 0.3:                 # no fresh speed from the FC
+            if self._t_last_feed is None or now - self._t_last_feed > self.STALE_S:   # a real loss: ramp the command down (never a jump to 0 and a restart of the ramp), fail if it stays missing
+                self._t_stale0 = self._t_stale0 if self._t_stale0 is not None else now
+                if now - self._t_stale0 > self.LOST_S: self._fail("no speed data from the FC"); return 0.0, 0.0
+                if self._t_last_feed is None: self.prof.v = 0.0; self.prof.a = 0.0; return 0.0, 0.0
+                v_ref = self.prof.step(0.0, dt); self.cmd_dist += v_ref * dt; u0, u1 = self._unit()
+                return v_ref * u0, v_ref * u1
+            v_ref = self.prof.v; self.cmd_dist += v_ref * dt; u0, u1 = self._unit()      # a short gap (0.3-1.0 s): keep the last command, the FC's own speed loop is still running
+            return v_ref * u0, v_ref * u1
         self._t_stale0 = None
         u, lc, ls = self._plan(); l = self.leg
         ekf_dist = math.hypot(self.dx, self.dy)
@@ -192,7 +200,7 @@ def load_defaults(path: str = DEFAULT_PATH) -> Tuple[List[Tuple[float, float]], 
         return [], 0.15
 
 
-CAL_DEFAULT = {"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0, "closed_loop": 1.0, "glide_s": 1.2, "cross_gain": 0.5, "cross_max": 0.06}      # closed_loop 1 = end legs on the measured distance (set 0 in config/moves.json for the open-loop behaviour)
+CAL_DEFAULT = {"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0, "closed_loop": 1.0, "glide_s": 2.0, "cross_gain": 0.5, "cross_max": 0.06}      # closed_loop 1 = end legs on the measured distance (set 0 in config/moves.json for the open-loop behaviour)
 
 
 def load_calibration(path: str = DEFAULT_PATH) -> dict:

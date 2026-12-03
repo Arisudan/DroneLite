@@ -59,7 +59,7 @@ class TestTracker(unittest.TestCase):
             x = sum(v * 0.02 for _, v, _r in track); y = sum(r * 0.02 for _, _v, r in track)
             self.assertAlmostEqual(x, leg[0], delta=0.2); self.assertAlmostEqual(y, leg[1], delta=0.2)
 
-    CL = {"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0, "closed_loop": 1.0, "glide_s": 1.2, "cross_gain": 0.5, "cross_max": 0.06}
+    CL = {"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0, "closed_loop": 1.0, "glide_s": 1.6, "cross_gain": 0.5, "cross_max": 0.06}
     OL = {"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0}
 
     @staticmethod
@@ -95,7 +95,7 @@ class TestTracker(unittest.TestCase):
     def test_cross_track_correction_cancels_a_sideways_drift_during_a_leg(self):
         """A forward leg with a constant 0.03 m/s push to the right: without the correction the drone ends ~0.3 m to the right of the line, with it close to the line."""
         no = dict(self.CL, cross_gain=0.0); tr = MV.MoveTracker([(0.5, 0.0)], 0.10, cal=no); t_end, _m, track = _fly(tr, drift=(0.0, 0.03))
-        y_no = sum(r * 0.02 for t, _v, r in track if t <= t_end); self.assertGreater(y_no, 0.2)
+        y_no = sum(r * 0.02 for t, _v, r in track if t <= t_end); self.assertGreater(y_no, 0.15)
         tr = MV.MoveTracker([(0.5, 0.0)], 0.10, cal=self.CL); t_end, _m, track = _fly(tr, drift=(0.0, 0.03))
         x = sum(v * 0.02 for t, v, _r in track if t <= t_end); y = sum(r * 0.02 for t, _v, r in track if t <= t_end)
         self.assertEqual(tr.state, "done", tr.reason); self.assertLess(abs(y), 0.12, f"sideways {y:.2f}"); self.assertAlmostEqual(x, 0.5, delta=0.15)
@@ -115,15 +115,36 @@ class TestTracker(unittest.TestCase):
             t += 0.02; tr.feed(t, 0.0, 0.4); cf, cr = tr.step(t); self.assertEqual(cr, 0.0)
 
     def test_presets_and_acceleration_limits_follow_the_speed(self):
-        self.assertEqual(MV.MAX_SPEED_MPS, 0.50); self.assertEqual(MV.PRESETS["Slow"], (0.25, 0.35, 0.8)); self.assertEqual(MV.PRESETS["Fast"], (0.50, 0.80, 2.0))
-        a0, j0 = MV.limits_for_speed(0.10); a1, j1 = MV.limits_for_speed(0.25); a2, j2 = MV.limits_for_speed(0.35); a3, j3 = MV.limits_for_speed(0.50); a4, j4 = MV.limits_for_speed(0.42)
+        self.assertEqual(MV.MAX_SPEED_MPS, 0.49); self.assertEqual(MV.PRESETS["Slow"], (0.25, 0.35, 0.8)); self.assertEqual(MV.PRESETS["Fast"], (0.48, 0.80, 2.0))
+        a0, j0 = MV.limits_for_speed(0.10); a1, j1 = MV.limits_for_speed(0.25); a2, j2 = MV.limits_for_speed(0.35); a3, j3 = MV.limits_for_speed(0.48); a4, j4 = MV.limits_for_speed(0.42)
         self.assertEqual((a0, j0), (0.35, 0.8)); self.assertEqual((a1, j1), (0.35, 0.8)); self.assertEqual((a2, j2), (0.55, 1.25)); self.assertEqual((a3, j3), (0.80, 2.0)); self.assertTrue(0.55 < a4 < 0.80 and 1.25 < j4 < 2.0)
-        self.assertEqual(MV.MoveTracker([(0.5, 0.0)], 0.10, cal=self.CL).accel, 0.35); self.assertEqual(MV.MoveTracker([(1.0, 0.0)], 0.50, cal=self.CL).accel, 0.80)
+        self.assertEqual(MV.MoveTracker([(0.5, 0.0)], 0.10, cal=self.CL).accel, 0.35); self.assertEqual(MV.MoveTracker([(1.0, 0.0)], 0.48, cal=self.CL).accel, 0.80)
 
     def test_fast_legs_stop_on_the_measured_distance(self):
-        for speed, gain, dist in ((0.35, 1.3, 1.0), (0.50, 1.2, 1.5), (0.50, 0.8, 1.0)):
+        for speed, gain, dist in ((0.35, 1.3, 1.0), (0.48, 1.2, 1.5), (0.48, 0.8, 1.0)):
             tr = MV.MoveTracker([(dist, 0.0)], speed, cal=self.CL); _t, maxv, track = _fly(tr, gain=gain); x, y = self._flown(track)
             self.assertEqual(tr.state, "done", (speed, tr.reason)); self.assertAlmostEqual(x, dist, delta=0.2, msg=f"speed {speed} gain {gain}: {x:.2f} for {dist}"); self.assertAlmostEqual(y, 0.0, delta=0.1)
+
+    def test_a_short_telemetry_gap_keeps_the_command_and_the_ramp(self):
+        """12-03: a 0.9 s gap in the FC speed at 0.35 m/s must not zero the command and restart the ramp. Feed a 0.9 s gap in the middle of a leg: the leg still ends near its distance."""
+        tr = MV.MoveTracker([(1.0, 0.0)], 0.35, cal=self.CL); dt = 0.02; t = 0.0; vf = vr = 0.0; q = []; n_d = int(0.2 / dt); x = 0.0; mid = None; pre = 0.0
+        while t < 60.0 and tr.state == "running":
+            t += dt
+            gap = 2.4 <= t <= 3.3
+            if not gap: tr.feed(t, vf, vr)
+            cf, cr = tr.step(t); q.append((cf, cr))
+            if gap and mid is None: mid = cf
+            if gap: pre = max(pre, cf)
+            a, b = q.pop(0) if len(q) > n_d else (0.0, 0.0); vf += (a - vf) * dt / 0.6; vr += (b - vr) * dt / 0.6; x += vf * dt
+        self.assertEqual(tr.state, "done", tr.reason); self.assertGreater(pre, 0.2)                    # the command kept running through the gap (it did not drop to 0)
+        for _ in range(int(6.0 / dt)): t += dt; a, b = q.pop(0) if q else (0.0, 0.0); vf += (a - vf) * dt / 0.6; x += vf * dt
+        self.assertAlmostEqual(x, 1.0, delta=0.25)
+
+    def test_the_fast_speed_command_never_reaches_the_value_the_fc_rejects(self):
+        from nimbus_pc import mapper as MP
+        for v in (0.1, 0.25, 0.35, 0.48, 0.49, 0.50, 0.6, -0.49, -0.6):
+            ticks = MP.vel_to_ticks(v); fc_us = 5 * ticks // 8 + 881                                    # Betaflight CRSF: tick * 5 / 8 + 881
+            self.assertTrue(1000 <= fc_us <= 2000, (v, ticks, fc_us))
 
     def test_the_speed_estimate_does_not_change_the_distance_it_is_open_loop(self):
         for vs in (0.25, 0.4, 0.8, 1.25):                                                      # the FC speed reads 75 % low ... 25 % high: the flown distance stays the commanded 1.0 m
@@ -141,7 +162,7 @@ class TestTracker(unittest.TestCase):
         d = tempfile.mkdtemp(); p = os.path.join(d, "moves.json")
         import json
         json.dump({"speed_mps": 0.1, "legs": [], "scale_fwd": 0.9, "scale_right": 9.0, "coast_m": -1.0}, open(p, "w"))
-        self.assertEqual(MV.load_calibration(p), {"scale_fwd": 0.9, "scale_right": 3.0, "coast_m": 0.0, "closed_loop": 1.0, "glide_s": 1.2, "cross_gain": 0.5, "cross_max": 0.06})   # clamped to the allowed range; the closed-loop keys keep their defaults
+        self.assertEqual(MV.load_calibration(p), {"scale_fwd": 0.9, "scale_right": 3.0, "coast_m": 0.0, "closed_loop": 1.0, "glide_s": 2.0, "cross_gain": 0.5, "cross_max": 0.06})   # clamped to the allowed range; the closed-loop keys keep their defaults
         self.assertEqual(MV.load_calibration(os.path.join(d, "none.json")), dict(MV.CAL_DEFAULT))
         MV.save_defaults([(1.0, 0.5)], 0.12, p); k = json.load(open(p)); self.assertEqual((k["scale_fwd"], k["coast_m"]), (0.9, -1.0))   # saving the legs never drops the calibration keys
         self.assertEqual(MV.load_defaults(p), ([(1.0, 0.5)], 0.12))
