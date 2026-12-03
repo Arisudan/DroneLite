@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "software", "pc"))
 from nimbus_core.core import NimbusCore          # noqa: E402
 
 HEIGHT_M, LEG_M, SPEED_MPS = 0.5, 0.5, 0.10
-HOVER_TOL_M, HOVER_STEADY_S = 0.07, 3.0
+HOVER_TOL_M, HOVER_STEADY_S = 0.20, 3.0          # 2026-12-03: the real hover bobs +-0.15 m (log 121106); +-0.07 m never held for 3 s
 LOW_M = 0.15                                     # Ctrl+C at or below this height (or not flying yet): disarm at once; above it: land
 SETTLE_S = 3.0                                   # hover time after a move before the "at the new spot" prompt
 T_ARM_S, T_CLIMB_S, T_MOVE_S, T_LAND_S = 40.0, 30.0, 25.0, 45.0
@@ -91,6 +91,10 @@ class Flight:
         if not bad: print("   all preflight checks pass")
 
     def arm_and_take_off(self) -> None:
+        rc_ok = lambda: next((c.ok for c in self.d.preflight() if c.id == "rc_channels"), False)
+        print("   waiting for the RC channel test to pass (about 12 s; the GCS flow always arms only after it)...")
+        self.wait_until(rc_ok, 45.0, "the RC channel test to pass (radio link to the FC)")
+        print("   RC channels OK")
         print("   THIS ARMS THE DRONE: the motors will spin. Arming in 5 s. Ctrl+C now cancels.")
         for i in (5, 4, 3, 2, 1): print(f"   {i}", flush=True); self.pump(1.0)
         res = self.d.arm(); print("  ", res.message)
@@ -99,10 +103,11 @@ class Flight:
         res = self.d.takeoff(HEIGHT_M); print("  ", res.message)
         if not res.ok: raise Abort("land", "take-off refused")
         self.wait_until(lambda: self.state().phase == "holding", T_CLIMB_S, "the climb to the hold height")
-        t_ok = None
+        t_ok = None; hs: list = []
         def steady():
             nonlocal t_ok
             h = self.height()
+            if h is not None: hs.append(h)
             if h is not None and abs(h - HEIGHT_M) <= HOVER_TOL_M: t_ok = t_ok or time.monotonic()
             else: t_ok = None
             return t_ok is not None and time.monotonic() - t_ok >= HOVER_STEADY_S
@@ -111,7 +116,7 @@ class Flight:
             r = self.d.set_mode("pos_hold"); print("  ", r.message)
             if not r.ok: raise Abort("land", "POS HOLD refused")
             self.pump(1.0)
-        print(f"   hovering at {self.height():.2f} m")
+        print(f"   hovering at {self.height():.2f} m (height seen while settling: {min(hs):.2f} to {max(hs):.2f} m)" if hs else f"   hovering at {self.height():.2f} m")
 
     def move(self, fwd: float, right: float, label: str) -> dict:
         self.acc = {k: 0.0 for k in self.acc}; self.recording = True
@@ -142,15 +147,19 @@ def port_guard(sim: bool) -> bool:
 
 def ask_float(prompt: str) -> float:
     while True:
-        s = input(prompt).strip().replace(",", ".")
+        s = input(prompt).strip().lower().replace(",", ".").replace(" ", "")
         if not s: return float("nan")
-        try: return float(s)
-        except ValueError: print("  a number in metres please (or Enter to skip)")
+        scale = 1.0
+        if s.endswith("cm"): s, scale = s[:-2], 0.01          # "45cm" -> 0.45
+        elif s.endswith("m"): s = s[:-1]                       # "-1.65m" -> -1.65
+        try: return float(s) * scale
+        except ValueError: print("  one number please, e.g. -1.65 or 45cm (or Enter to skip)")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port"); ap.add_argument("--sim", action="store_true", help="in-process simulator, no hardware (test of this script)")
+    ap.add_argument("--hover", type=float, default=0.0, metavar="SECS", help="no moves: hover this many seconds, then land (drift baseline)")
     a = ap.parse_args()
     print("THIS ARMS THE DRONE: the motors will spin. Props on. Keep clear, hand ready.\n")
     if not port_guard(a.sim): return 1
@@ -167,12 +176,20 @@ def main() -> int:
         print("connecting, waiting for telemetry (10 s)...")
         f.pump(10.0); f.preflight_report()
         f.arm_and_take_off()
-        f.enter("1) Hovering at 0.5 m. Press Enter to move 0.5 m FORWARD")
-        res["fwd"] = f.move(LEG_M, 0.0, "forward")
-        f.enter("2) Hovering at the new spot. Press Enter to move 0.5 m RIGHT")
-        res["right"] = f.move(0.0, LEG_M, "right")
-        f.enter("3) Hovering at the new spot. Press Enter to LAND")
-        f.land()
+        if a.hover > 0:
+            f.enter(f"1) Hovering at 0.5 m. Press Enter to start the {a.hover:.0f} s drift hover (no moves)")
+            f.acc = {k: 0.0 for k in f.acc}; f.recording = True; f.pump(a.hover); f.recording = False
+            h = f.height(); o = dict(f.acc); o["height_after"] = h if h is not None else float("nan"); res["hover"] = o
+            print(f"   FC measured over {a.hover:.0f} s: forward {o['ekf_f']:+.2f} m, right {o['ekf_r']:+.2f} m   (raw flow: forward {o['flow_f']:+.2f}, right {o['flow_r']:+.2f})")
+            f.enter("2) Press Enter to LAND")
+            f.land()
+        else:
+            f.enter("1) Hovering at 0.5 m. Press Enter to move 0.5 m FORWARD")
+            res["fwd"] = f.move(LEG_M, 0.0, "forward")
+            f.enter("2) Hovering at the new spot. Press Enter to move 0.5 m RIGHT")
+            res["right"] = f.move(0.0, LEG_M, "right")
+            f.enter("3) Hovering at the new spot. Press Enter to LAND")
+            f.land()
     except Abort as ab:
         how, why = ab.how, ab.why
     except KeyboardInterrupt:
@@ -196,7 +213,10 @@ def main() -> int:
     if res:
         print("\nTape: measure from your floor mark to the spot under the drone's centre now (Enter skips).")
         tf = ask_float("   forward distance (m, + forward of the mark, - behind) > "); tr = ask_float("   right distance (m, + right of the mark, - left) > ")
-        line = (f"asked fwd +0.50 then right +0.50 | FC after leg 1: {res.get('fwd', {}).get('ekf_f', float('nan')):+.2f} f / {res.get('fwd', {}).get('ekf_r', float('nan')):+.2f} r"
+        if "hover" in res:
+            hv = res["hover"]; line = f"HOVER {a.hover:.0f} s no moves | FC measured {hv['ekf_f']:+.2f} f / {hv['ekf_r']:+.2f} r ; raw flow {hv['flow_f']:+.2f} f / {hv['flow_r']:+.2f} r | tape: {tf:+.2f} f / {tr:+.2f} r | abort: {how or 'no'} {why}"
+        else:
+          line = (f"asked fwd +0.50 then right +0.50 | FC after leg 1: {res.get('fwd', {}).get('ekf_f', float('nan')):+.2f} f / {res.get('fwd', {}).get('ekf_r', float('nan')):+.2f} r"
                 f" ; after leg 2: {res.get('right', {}).get('ekf_f', float('nan')):+.2f} f / {res.get('right', {}).get('ekf_r', float('nan')):+.2f} r | tape total: {tf:+.2f} f / {tr:+.2f} r | abort: {how or 'no'} {why}")
         out = path.replace("_hold.csv", "") + "_move_flight_test.txt" if path else os.path.join(HERE, "..", "docs", "flights", time.strftime("%Y-%m-%d_%H%M%S") + "_move_flight_test.txt")
         try: open(out, "w").write(line + "\n"); print("written:", out)
