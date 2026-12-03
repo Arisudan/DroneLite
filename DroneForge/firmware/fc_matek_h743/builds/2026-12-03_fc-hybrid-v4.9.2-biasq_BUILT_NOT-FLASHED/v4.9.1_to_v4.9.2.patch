@@ -1,0 +1,20 @@
+--- /home/htic/droneforge/backups/kinematic.pre_v492.c	2026-10-08 14:54:58.880378225 +0530
++++ src/main/ekf/kinematic.c	2026-12-03 13:28:48.119264333 +0530
+@@ -304,7 +304,7 @@
+   out[74] = 0;
+   out[75] = 0;
+   out[76] = 0;
+-  out[77] = 0;
++  out[77] = 3e-4F*dt;  /* v4.9.2 (2026-12-03): accel bias X random walk, (m/s^2)^2/s: lets the bias follow slow attitude/bias drift so the flow is not overruled (replay on the real 12-03 hover) */
+   out[78] = 0;
+   out[79] = 0;
+   out[80] = 0;
+@@ -315,7 +315,7 @@
+   out[85] = 0;
+   out[86] = 0;
+   out[87] = 0;
+-  out[88] = 0;
++  out[88] = 3e-4F*dt;  /* v4.9.2: accel bias Y, same; Z (out[99]) stays 0 so the height hold is untouched */
+   out[89] = 0;
+   out[90] = 0;
+   out[91] = 0;

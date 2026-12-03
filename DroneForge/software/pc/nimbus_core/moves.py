@@ -3,7 +3,12 @@
 The operator gives a list of legs (forward m, right m) and a speed in the GCS; nothing here is a fixed distance. The legs are in the DRONE's axes at the moment RUN is pressed (the yaw is not turned).
 Each leg is flown as a jerk-limited speed profile (the same SpeedProfile the explorer uses: 0.35 m/s^2, 0.8 m/s^3) sent to the FC as a wanted body speed. OPEN LOOP since 2026-12-02: the leg ends on the
 COMMANDED distance (the integral of the commanded speed), because the FC speed estimate reads only 0.1-0.5 x of the truth in flight (HANDOFF 6aa/6ab). config/moves.json holds a tape-measured calibration
-(scale_fwd, scale_right, coast_m) that maps commanded to real distance. The FC speed (EKF) is integrated only for display and as a watchdog (stale data stops the move, a runaway reading fails it). Qt-free, ROS-free."""
+(scale_fwd, scale_right, coast_m) that maps commanded to real distance. The FC speed (EKF) is integrated only for display and as a watchdog (stale data stops the move, a runaway reading fails it).
+CLOSED LOOP since 2026-12-03 (firmware v4.9.2, bias process noise): with calibration key closed_loop >= 0.5 (the default from load_calibration) the leg ends on the EKF's MEASURED along-track distance, not the
+commanded one: the same 0.5 m command gave 0.24, 0.85 and 1.00 m of real distance on 12-03 (speed 0.11-0.19 m/s for a 0.10 m/s command), but the v4.9.2 EKF agreed with the tape within 6-30 %. The command is reduced
+with a braking curve on the remaining measured distance minus the glide (measured speed x glide_s), it creeps on after an undershoot, and a stall guard fails the leg when the EKF shows almost no progress after
+1.6 x the leg was commanded. CROSS-TRACK correction (2026-12-03, same mode): the measured sideways drift from the leg line (12-03: +0.3 m right on a forward leg) is fought with a small
+perpendicular speed, -cross_gain x error (0.5 per s), capped at cross_max (0.06 m/s) with a 0.02 m dead band. Without the closed_loop key (an explicit cal dict) the open-loop behaviour above is unchanged. Qt-free, ROS-free."""
 from __future__ import annotations
 
 import json
@@ -55,11 +60,14 @@ class MoveTracker:
     HOLD_S = 0.6                # stand still this long between legs
     STALE_S = 0.5               # no FC speed for this long: stop commanding (the FC holds)
     LOST_S = 2.0                # ... and this long: the move fails
+    CROSS_DEAD_M = 0.02         # no sideways correction inside this distance of the leg line
 
     def __init__(self, legs, speed_mps: float, accel: float = 0.35, jerk: float = 0.8, cal: Optional[dict] = None) -> None:
         ok, why = validate(legs, speed_mps)
         if ok is None: raise ValueError(why)
         self.cal = dict(cal) if cal is not None else load_calibration()                 # scale_fwd / scale_right / coast_m from config/moves.json (calibrated with a tape measure)
+        self.closed = float(self.cal.get("closed_loop", 0.0)) >= 0.5; self.glide_s = float(self.cal.get("glide_s", 1.2))
+        self.cross_gain = float(self.cal.get("cross_gain", 0.0)); self.cross_max = float(self.cal.get("cross_max", 0.06))
         self.legs: List[Leg] = ok; self.speed = float(speed_mps); self.accel = accel
         self.prof = SpeedProfile(accel, jerk)
         self.i = 0; self.dx = self.dy = 0.0                                          # distance flown on this leg (forward, right), m
@@ -86,14 +94,23 @@ class MoveTracker:
         l = self.leg; cf, cr = l.forward_m * self.cal["scale_fwd"], l.right_m * self.cal["scale_right"]; lc = math.hypot(cf, cr)
         return ((cf / lc, cr / lc) if lc > 1e-9 else (0.0, 0.0)), lc, max(lc - self.cal["coast_m"], 0.0)
 
+    def _along(self):
+        """(leg length, measured along-track progress, measured along-track speed) from the EKF integral of this leg."""
+        l = self.leg; ln = l.length_m
+        if ln < 1e-9: return 0.0, 0.0, 0.0
+        u0, u1 = l.forward_m / ln, l.right_m / ln
+        return ln, self.dx * u0 + self.dy * u1, self._v[0] * u0 + self._v[1] * u1
+
     @property
     def remaining_m(self) -> float:
+        if self.closed:
+            ln, prog, _v = self._along(); return max(ln - prog, 0.0)
         _u, _lc, ls = self._plan(); return max(ls - self.cmd_dist, 0.0)
 
     def status_text(self) -> str:
         if self.state == "done": return "Move finished"
         if self.state == "failed": return "Move stopped: " + self.reason
-        return f"Move: leg {self.i + 1}/{len(self.legs)}, {self.remaining_m:.2f} m to go (FC speed says {math.hypot(self.dx, self.dy):.2f} m so far)"
+        return f"Move: leg {self.i + 1}/{len(self.legs)}, {self.remaining_m:.2f} m to go (FC speed says {math.hypot(self.dx, self.dy):.2f} m so far)" + (", closed loop" if self.closed else "")
 
     def _fail(self, why: str):
         self.state = "failed"; self.reason = why; self.prof.v = 0.0; self.prof.a = 0.0
@@ -116,13 +133,25 @@ class MoveTracker:
         ekf_dist = math.hypot(self.dx, self.dy)
         if ekf_dist > 1.6 * max(lc, 0.5) + 0.4:                                        # watchdog only: the FC reports far more motion than commanded (a runaway, or a bad estimate): stop commanding
             self._fail(f"the FC reports {ekf_dist:.1f} m on a {lc:.1f} m leg"); return 0.0, 0.0
-        left = ls - self.cmd_dist                                                      # OPEN LOOP (2026-12-02): the leg ends on the COMMANDED distance, never on the FC speed (it reads 0.1-0.5 x in flight)
-        limit_s = 3.0 * ls / max(self.speed, 0.05) + 6.0
-        done_leg = ls <= 0.02 or left <= 0.03 or (now - self._t_leg0 > limit_s)
-        if not done_leg and self.prof.v < 0.015 and self.cmd_dist > 0.1 and left <= 0.15:     # the braking profile stopped just short: that is the end
-            self._t_stop0 = self._t_stop0 if getattr(self, "_t_stop0", None) is not None else now
-            done_leg = now - self._t_stop0 > 0.4
-        elif self.prof.v >= 0.015: self._t_stop0 = None
+        if self.closed:                                                                # CLOSED LOOP (2026-12-03): the leg ends on the EKF's measured along-track distance
+            ln, prog, v_al = self._along()
+            if ln > 1e-9: u = (l.forward_m / ln, l.right_m / ln)                      # the uncalibrated leg direction (scale_fwd / scale_right belong to the open-loop mode)
+            nrm = (-u[1], u[0]); cross = self.dx * nrm[0] + self.dy * nrm[1]          # measured sideways error from the leg line (+ = on the normal's side)
+            vc = 0.0 if abs(cross) <= self.CROSS_DEAD_M else -self.cross_gain * (cross - math.copysign(self.CROSS_DEAD_M, cross))
+            vc = min(max(vc, -self.cross_max), self.cross_max)
+            if self.cmd_dist > 1.6 * ln + 0.2 and prog < 0.6 * ln:                    # stall guard: commanded far more than the leg and the EKF shows hardly any progress (dead flow, blocked drone)
+                self._fail(f"the FC speed shows only {prog:.2f} m after {self.cmd_dist:.2f} m commanded on a {ln:.2f} m leg"); return 0.0, 0.0
+            r = ln - prog; left = max(r - max(v_al, 0.0) * self.glide_s, 0.0)         # remaining measured distance minus what the drone will still glide
+            limit_s = 3.0 * ln / max(self.speed, 0.05) + 8.0
+            done_leg = ln <= 0.02 or (r <= self.TOL_M and abs(v_al) < 0.05) or (now - self._t_leg0 > limit_s)
+        else:
+            left = ls - self.cmd_dist                                                  # OPEN LOOP (2026-12-02): the leg ends on the COMMANDED distance, never on the FC speed (it read 0.1-0.5 x in flight before v4.9.2)
+            limit_s = 3.0 * ls / max(self.speed, 0.05) + 6.0
+            done_leg = ls <= 0.02 or left <= 0.03 or (now - self._t_leg0 > limit_s)
+            if not done_leg and self.prof.v < 0.015 and self.cmd_dist > 0.1 and left <= 0.15:     # the braking profile stopped just short: that is the end
+                self._t_stop0 = self._t_stop0 if getattr(self, "_t_stop0", None) is not None else now
+                done_leg = now - self._t_stop0 > 0.4
+            elif self.prof.v >= 0.015: self._t_stop0 = None
         if done_leg:                                                                   # leg end: stand still, then the next leg
             self.prof.v = 0.0; self.prof.a = 0.0; self._t_stop0 = None
             if self._t_hold0 is None: self._t_hold0 = now
@@ -132,10 +161,11 @@ class MoveTracker:
                 self.i += 1; self.dx = self.dy = 0.0; self.cmd_dist = 0.0; self._t_leg0 = now
             return 0.0, 0.0
         self._t_hold0 = None
+        if not self.closed: vc = 0.0; nrm = (0.0, 0.0)
         v_t = min(self.speed, math.sqrt(2.0 * self.accel * max(0.0, left)))            # brake so that the profile reaches zero at the end of the commanded distance
         v_ref = self.prof.step(v_t, dt)
         self.cmd_dist += v_ref * dt
-        return v_ref * u[0], v_ref * u[1]
+        return v_ref * u[0] + vc * nrm[0], v_ref * u[1] + vc * nrm[1]
 
 
 # --- the operator's default legs (config/moves.json: edited in the GCS, never fixed in code) --------------------------------------
@@ -150,7 +180,7 @@ def load_defaults(path: str = DEFAULT_PATH) -> Tuple[List[Tuple[float, float]], 
         return [], 0.15
 
 
-CAL_DEFAULT = {"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0}
+CAL_DEFAULT = {"scale_fwd": 1.0, "scale_right": 1.0, "coast_m": 0.0, "closed_loop": 1.0, "glide_s": 1.2, "cross_gain": 0.5, "cross_max": 0.06}      # closed_loop 1 = end legs on the measured distance (set 0 in config/moves.json for the open-loop behaviour)
 
 
 def load_calibration(path: str = DEFAULT_PATH) -> dict:
@@ -159,7 +189,7 @@ def load_calibration(path: str = DEFAULT_PATH) -> dict:
     out = dict(CAL_DEFAULT)
     try:
         d = json.load(open(path))
-        for k, lo, hi in (("scale_fwd", 0.3, 3.0), ("scale_right", 0.3, 3.0), ("coast_m", 0.0, 0.6)):
+        for k, lo, hi in (("scale_fwd", 0.3, 3.0), ("scale_right", 0.3, 3.0), ("coast_m", 0.0, 0.6), ("closed_loop", 0.0, 1.0), ("glide_s", 0.0, 3.0), ("cross_gain", 0.0, 2.0), ("cross_max", 0.0, 0.1)):
             v = float(d.get(k, out[k]))
             if math.isfinite(v): out[k] = min(max(v, lo), hi)
     except (OSError, ValueError, TypeError):

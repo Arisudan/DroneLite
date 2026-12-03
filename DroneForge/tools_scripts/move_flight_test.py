@@ -160,6 +160,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port"); ap.add_argument("--sim", action="store_true", help="in-process simulator, no hardware (test of this script)")
     ap.add_argument("--hover", type=float, default=0.0, metavar="SECS", help="no moves: hover this many seconds, then land (drift baseline)")
+    ap.add_argument("--legs", default="0.5,0;0,0.5", metavar="F,R;F,R", help='legs in metres, forward,right per leg, one flight, Enter before each (default "0.5,0;0,0.5")')
     a = ap.parse_args()
     print("THIS ARMS THE DRONE: the motors will spin. Props on. Keep clear, hand ready.\n")
     if not port_guard(a.sim): return 1
@@ -184,11 +185,12 @@ def main() -> int:
             f.enter("2) Press Enter to LAND")
             f.land()
         else:
-            f.enter("1) Hovering at 0.5 m. Press Enter to move 0.5 m FORWARD")
-            res["fwd"] = f.move(LEG_M, 0.0, "forward")
-            f.enter("2) Hovering at the new spot. Press Enter to move 0.5 m RIGHT")
-            res["right"] = f.move(0.0, LEG_M, "right")
-            f.enter("3) Hovering at the new spot. Press Enter to LAND")
+            legs = [tuple(float(x) for x in part.split(",")) for part in a.legs.split(";") if part.strip()]
+            res["legs"] = []
+            for k, (lf, lr) in enumerate(legs, 1):
+                f.enter(f"{k}) Hovering at the {'start' if k == 1 else 'new'} spot. Press Enter to move {lf:+.2f} m forward / {lr:+.2f} m right")
+                o = f.move(lf, lr, f"{lf:+.2f} fwd / {lr:+.2f} right"); o["asked"] = (lf, lr); res["legs"].append(o)
+            f.enter(f"{len(legs) + 1}) Hovering at the new spot. Press Enter to LAND")
             f.land()
     except Abort as ab:
         how, why = ab.how, ab.why
@@ -216,8 +218,9 @@ def main() -> int:
         if "hover" in res:
             hv = res["hover"]; line = f"HOVER {a.hover:.0f} s no moves | FC measured {hv['ekf_f']:+.2f} f / {hv['ekf_r']:+.2f} r ; raw flow {hv['flow_f']:+.2f} f / {hv['flow_r']:+.2f} r | tape: {tf:+.2f} f / {tr:+.2f} r | abort: {how or 'no'} {why}"
         else:
-          line = (f"asked fwd +0.50 then right +0.50 | FC after leg 1: {res.get('fwd', {}).get('ekf_f', float('nan')):+.2f} f / {res.get('fwd', {}).get('ekf_r', float('nan')):+.2f} r"
-                f" ; after leg 2: {res.get('right', {}).get('ekf_f', float('nan')):+.2f} f / {res.get('right', {}).get('ekf_r', float('nan')):+.2f} r | tape total: {tf:+.2f} f / {tr:+.2f} r | abort: {how or 'no'} {why}")
+          g = lambda o, k: o.get(k, float("nan"))
+          line = ("LEGS " + " ; ".join(f"leg {n}: asked {o['asked'][0]:+.2f} f / {o['asked'][1]:+.2f} r -> FC {g(o, 'ekf_f'):+.2f} f / {g(o, 'ekf_r'):+.2f} r, raw flow {g(o, 'flow_f'):+.2f} / {g(o, 'flow_r'):+.2f}" for n, o in enumerate(res.get("legs", []), 1))
+                  + f" | tape total: {tf:+.2f} f / {tr:+.2f} r | abort: {how or 'no'} {why}")
         out = path.replace("_hold.csv", "") + "_move_flight_test.txt" if path else os.path.join(HERE, "..", "docs", "flights", time.strftime("%Y-%m-%d_%H%M%S") + "_move_flight_test.txt")
         try: open(out, "w").write(line + "\n"); print("written:", out)
         except OSError as e: print("could not write result file:", e)
