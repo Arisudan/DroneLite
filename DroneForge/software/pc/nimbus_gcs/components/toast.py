@@ -53,7 +53,11 @@ class ToastHost(QWidget):
     def messages(self) -> list[str]:
         return [t.label.text() for t in self._toasts]
 
-    def show_toast(self, message: str, undo=None, timeout_ms: int = 5000) -> _Toast:
+    sink = None                      # 2026-12-04: when set (the FLY rail's notice line), notices go THERE and no floating toast is drawn
+
+    def show_toast(self, message: str, undo=None, timeout_ms: int = 5000):
+        if self.sink is not None:
+            self.sink(message, undo, timeout_ms); return None
         while len(self._toasts) >= MAX_TOASTS:
             self._toasts[0].dismiss()
         t = _Toast(self, message, undo, timeout_ms); self._toasts.append(t); self._col.addWidget(t)

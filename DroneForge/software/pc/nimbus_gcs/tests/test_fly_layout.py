@@ -47,7 +47,7 @@ class FlyLayoutTest(unittest.TestCase):
                     tl = c.mapTo(f, c.rect().topLeft()); br = c.mapTo(f, c.rect().bottomRight())
                     self.assertTrue(r.adjusted(-1, -1, 1, 1).contains(tl) and r.adjusted(-1, -1, 1, 1).contains(br), f"{W}x{H}: {type(c).__name__} {tl}-{br} outside {r}")
             # nothing overlaps in the right column
-            col = [f.btn_main, f.btn_disarm, f.height_card, f.mode_card, f.preflight]
+            col = [f.btn_pf, f.btn_main, f.btn_disarm, f.height_card, f.mode_card, f.move_card]
             ys = sorted((c.mapTo(f, c.rect().topLeft()).y(), c.mapTo(f, c.rect().bottomLeft()).y()) for c in col if c.isVisible())
             for (a0, a1), (b0, b1) in zip(ys, ys[1:]):
                 self.assertLessEqual(a1, b0 + 1, f"{W}x{H}: right column overlaps")
@@ -64,8 +64,9 @@ class FlyLayoutTest(unittest.TestCase):
             self.assertLessEqual(bot(f.strip) + 1, f.height(), f"{W}x{H}: strip clipped")
             self.assertLessEqual(f.strip.mapTo(w, f.strip.rect().bottomLeft()).y() + 1, w.height())
             self.assertLess(f.strip.y(), f.stage.y(), f"{W}x{H}: strip should sit above Video/Map stage")
-            self.assertLessEqual(abs(bot(f.preflight) - bot(f.plot)), 12, f"{W}x{H}: right column {bot(f.preflight)} vs plot {bot(f.plot)}")
-            self.assertGreaterEqual(f.plot.height(), 140)
+            self.assertLessEqual(bot(f.side), f.height(), f"{W}x{H}: the left action rail is clipped by the page")
+            self.assertLessEqual(abs(bot(f.btn_drawer) - bot(f.plot)), 14, f"{W}x{H}: the MOVE drawer handle must end level with the height plot")
+            self.assertGreaterEqual(f.plot.height(), 90)
             self.assertFalse([c for c in f.findChildren(QScrollArea) if c.isVisible()])
             self.assertEqual(f._compact, f.height() < f.COMPACT_BELOW)
 
@@ -106,14 +107,25 @@ class FlyLayoutTest(unittest.TestCase):
         self.assertFalse(st.main_is_map)
         self.assertEqual(w.fly.scene.size(), st.size())
 
-    def test_inline_preflight_move_stack(self):
-        w = self.w; w.resize(1366, 768); w.goto("FLY"); _spin()
-        f = w.fly
-        self.assertEqual(f.right_stack.currentIndex(), 0)
-        f.open_move()
-        self.assertEqual(f.right_stack.currentIndex(), 1)
-        f.btn_tab_pf.click()
-        self.assertEqual(f.right_stack.currentIndex(), 0)
+    def test_preflight_is_a_status_button_with_a_popup_and_the_move_card_fits_the_right_column(self):
+        w = self.w
+        for W, H in ((1366, 768), (1600, 900), (1920, 1080)):
+            w.resize(W, H); w.goto("FLY"); _spin(); w.refresh(); _spin(); f = w.fly
+            f.set_drawer(False); _spin(); self.assertFalse(f.move_card.isVisible(), f"{W}x{H}: a closed MOVE drawer hides the card (the video is unobstructed)")
+            f.set_drawer(True); _spin()
+            self.assertTrue(f.btn_pf.isVisible() and f.move_card.isVisible(), f"{W}x{H}")
+            self.assertFalse(hasattr(f, "right_stack"))
+            self.assertIn("PRE-FLIGHT", f.btn_pf.text())
+            self.assertTrue(f.stage.height() >= 0.55 * (f.stage.height() + f.plot.height()), f"{W}x{H}: the video must be the big part of the left column")
+            for btn in (f.move_card.btn_run, f.move_card.btn_stop):
+                self.assertTrue(f.move_card.rect().contains(btn.geometry()), f"{W}x{H}: {btn.text()} clipped by the card")
+            # nothing inside the MOVE card overlaps: siblings of the card's layout do not intersect
+            kids = [c for c in f.move_card.findChildren(QWidget) if c.isVisible() and c.parent() is f.move_card and c.width() > 2 and c.height() > 2]
+            for i in range(len(kids)):
+                for j in range(i + 1, len(kids)):
+                    r = kids[i].geometry().intersected(kids[j].geometry())
+                    self.assertFalse(r.width() > 3 and r.height() > 3, f"{W}x{H}: {type(kids[i]).__name__} overlaps {type(kids[j]).__name__}")
+            f.open_move()
 
 
 if __name__ == "__main__":

@@ -69,10 +69,13 @@ def mmss(sec: float) -> str:
     sec = max(0, int(sec)); return f"{sec // 60}:{sec % 60:02d}"
 
 
+RAIL_W, DRAWER_W, HANDLE_W = 216, 390, 30          # v4 (2026-12-04): left action rail / right MOVE drawer / its handle
+
+
 class _SideCol(QWidget):
     """Right column: its minimum is the compact stack (the page re-fits the fixed heights to whatever room it gets), so stale large heights never block shrinking."""
     def minimumSizeHint(self):
-        return QSize(T.RIGHT_COL_W, self.min_h)
+        return QSize(RAIL_W, self.min_h)
     min_h = 520
 
 
@@ -170,27 +173,26 @@ class FlyPage(QWidget):
         self.strip = BottomStrip()
         self.strip.setStyleSheet(f"background:{T.PANEL};border:1px solid {T.HAIR};border-radius:6px;")
         left = QVBoxLayout(); left.setSpacing(8); left.setContentsMargins(0, 0, 0, 0)
-        left.addWidget(self.strip)                       # pilot telemetry bar (HEIGHT / TARGET / ERROR / RANGE) at the top
         IGN = QSizePolicy.Policy.Ignored
         for wdg in (self.scene, self.plot):         # share the height by weight only (not by size hints)
             wdg.setSizePolicy(QSizePolicy.Policy.Expanding, IGN)
-        self.scene.setMinimumHeight(150); self.plot.setMinimumHeight(145)
+        self.scene.setMinimumHeight(150); self.plot.setMinimumHeight(96)
         from .rviz_map_view import RvizMapView
         self.flymap = RvizMapView(win)
         self.stage = _VideoMapStage(self.scene, self.flymap, self)
         self.stage.setSizePolicy(QSizePolicy.Policy.Expanding, IGN)
         self.stage.setMinimumHeight(150)
-        left.addWidget(self.stage, 72)
+        left.addWidget(self.stage, 80)
         plot_box = QFrame(); plot_box.setObjectName("flyPlotBox")
         plot_box.setStyleSheet(f"#flyPlotBox{{background:{T.BG};border:1px solid {T.HAIR};border-radius:6px;}}")
         tl = QVBoxLayout(plot_box); tl.setSpacing(0); tl.setContentsMargins(2, 2, 2, 2)
         tl.addWidget(self.plot, 1)
-        left.addWidget(plot_box, 28)
+        plot_box.setMaximumHeight(120); left.addWidget(plot_box, 20)                                                                     # v3 (2026-12-04): a BIG video to pin points on; the height plot is a thin strip under it
         # --- right column
         self.btn_main = HoldButton("ARM", "", "drone"); self.btn_main.setFixedHeight(96)
         self.btn_disarm = ActionButton("DISARM", "unlock", "Available once armed"); self.btn_disarm.setToolTip("DISARM  (key D)")
         self.btn_land = ActionButton("LAND", "download", "Available in flight"); self.btn_land.setToolTip("LAND  (key L)")
-        row = QHBoxLayout(); row.setSpacing(8); row.setContentsMargins(0, 0, 0, 0); row.addWidget(self.btn_disarm); row.addWidget(self.btn_land)
+        row = QVBoxLayout(); row.setSpacing(12); row.setContentsMargins(0, 0, 0, 0); row.addWidget(self.btn_disarm); row.addWidget(self.btn_land)
         st0 = win.model.core.autonomy.settings
         self.height_field = StepField(min(st0.hover_height, st0.ceiling_m), 0.05, 0.25, max(0.25, st0.ceiling_m))
         self.height_card = Card("Target height"); self.height_card.body.addWidget(self.height_field)
@@ -198,7 +200,7 @@ class FlyPage(QWidget):
         # FLIGHT MODE card (2026-11-24 redesign): a two-part selector ALT HOLD | POS HOLD, EXPLORE as its own toggle (the PC explorer steers), one line saying what the mode does
         self.mode_card = Card("Flight mode"); mv = self.mode_card.body; mv.setSpacing(6)
         from .components.mode_tile import ModeTile                                       # 3D keycap tiles (2026-11-24): raised, the active one pressed in with an accent trace
-        mrow = QHBoxLayout(); mrow.setSpacing(8); mrow.setContentsMargins(0, 0, 0, 0)
+        mrow = QVBoxLayout(); mrow.setSpacing(6); mrow.setContentsMargins(0, 0, 0, 0)
         for m, lab, _ in MODES:
             b = ModeTile(lab, MODE_SUB[m], MODE_ICON[m]); b.setToolTip(next(e for mm, _l, e in MODES if mm == m).capitalize())
             b.clicked.connect(lambda _=False, mm=m: self.on_mode(mm))
@@ -207,40 +209,50 @@ class FlyPage(QWidget):
         self.btn_explore.setToolTip("EXPLORE: the PC explorer steers through the map while the FC holds the height")
         self.btn_explore.clicked.connect(self.on_explore); self._explore_sig = None      # the PC explorer steers (nimbus_core/steering.py)
         self.mode_text = QLabel(""); self.mode_text.setWordWrap(True); self.mode_text.setMinimumHeight(18); self.mode_text.setAlignment(Qt.AlignmentFlag.AlignTop); self.mode_text.setFont(T.f_body(11)); self.mode_text.setStyleSheet(f"color:{T.DIM}")
-        self._mrow = mrow; mv.addLayout(mrow); mv.addWidget(self.btn_explore); mv.addWidget(self.mode_text)
+        mrow.addWidget(self.btn_explore, 1)                                              # ALT | POS | EXPLORE in ONE row
+        self._mrow = mrow; mv.addLayout(mrow); mv.addWidget(self.mode_text)
         self._mode_sig = None
         self.why = QLabel(""); self.why.setVisible(False)
         self.status = QLabel("Ready.", self); self.status.setVisible(False)
-        # --- bottom-right switched card: PRE-FLIGHT (index 0) | MOVE (index 1)
+        # --- MOVE panel (v2: a wide panel under the video, next to the height plot) and the PRE-FLIGHT list (right column, always visible)
         from .move_card import MoveCard
         self.preflight = PreflightList()
-        self.move_card = MoveCard(self)
-        self.move_card.layout().setContentsMargins(12, 8, 12, 8)
-        self.btn_tab_pf = QPushButton("PRE-FLIGHT"); self.btn_tab_move = QPushButton("MOVE  (M)")
-        tab_row = QHBoxLayout(); tab_row.setSpacing(6); tab_row.setContentsMargins(0, 0, 0, 0)
-        for tb, idx in ((self.btn_tab_pf, 0), (self.btn_tab_move, 1)):
-            tb.setCheckable(True); tb.setFixedHeight(26); tb.setCursor(Qt.CursorShape.PointingHandCursor)
-            tb.setFont(T.f_label(10))
-            tb.clicked.connect(lambda _=False, i=idx: self._set_right_tab(i))
-            tab_row.addWidget(tb, 1)
-        self.right_stack = QStackedWidget()
-        self.right_stack.setObjectName("flyRightStack")
-        self.right_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
-        self.right_stack.setStyleSheet(f"#flyRightStack{{background:{T.BG};border:1px solid {T.HAIR};border-radius:6px;}}")
-        self.right_stack.addWidget(self.preflight)
-        self.right_stack.addWidget(self.move_card)
-        self._set_right_tab(0)
-        side = _SideCol(); side.setFixedWidth(T.RIGHT_COL_W)
+        self.move_card = MoveCard(self); self.move_card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        self.btn_pf = QPushButton("PRE-FLIGHT"); self.btn_pf.setFixedHeight(34); self.btn_pf.setCursor(Qt.CursorShape.PointingHandCursor); self.btn_pf.setFont(T.f_label(9)); self.btn_pf.setToolTip("Show the pre-flight checks")
+        self.btn_pf.setStyleSheet(f"QPushButton{{background:{T.PANEL};color:{T.TXT};border:1px solid {T.HAIR2};border-radius:6px;padding:0 12px;text-align:left;}} QPushButton:hover{{border-color:{T.ACC};}}")
+        self._pf_pop = QFrame(self, Qt.WindowType.Popup); self._pf_pop.setObjectName("pfPop"); self._pf_pop.setStyleSheet(f"#pfPop{{background:{T.BG};border:1px solid {T.HAIR2};border-radius:8px;}}")
+        pl = QVBoxLayout(self._pf_pop); pl.setContentsMargins(8, 8, 8, 8); pl.addWidget(self.preflight); self.btn_pf.clicked.connect(self._show_preflight)
+        side = _SideCol(); side.setFixedWidth(RAIL_W)
         sl = QVBoxLayout(side); sl.setContentsMargins(0, 0, 0, 0); sl.setSpacing(6)
-        sl.addWidget(self.btn_main); sl.addLayout(row); sl.addWidget(self.height_card); sl.addWidget(self.mode_card); sl.addLayout(tab_row); sl.addWidget(self.right_stack, 1)
+        sl.addWidget(self.btn_main); sl.addLayout(row); sl.addWidget(self.height_card); sl.addWidget(self.mode_card)
+        from PyQt6.QtWidgets import QTextEdit
+        self.notice_term = QTextEdit(); self.notice_term.setReadOnly(True); self.notice_term.setFont(T.f_mono(9)); self.notice_term.setMinimumHeight(56)
+        self.notice_term.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); self.notice_term.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.notice_term.setFrameShape(QFrame.Shape.NoFrame); self.notice_term.setFocusPolicy(Qt.FocusPolicy.NoFocus); self.notice_term.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.notice_term.setStyleSheet(f"QTextEdit{{background:#080B0F;color:{T.TXT};border:1px solid {T.HAIR2};border-radius:6px;padding:4px 6px;}}")      # terminal look: near-black, monospace, newest line last
+        self._notice_lines: list = []; self._notice_last = ""
+        self.notice_undo = QPushButton("Undo"); self.notice_undo.setFixedHeight(26); self.notice_undo.setCursor(Qt.CursorShape.PointingHandCursor); self.notice_undo.setStyleSheet(f"QPushButton{{background:transparent;color:{T.ACC};border:1px solid {T.HAIR2};border-radius:5px;padding:0 10px;}} QPushButton:hover{{border-color:{T.ACC};}}")
+        self.notice_box = QWidget(); nb = QVBoxLayout(self.notice_box); nb.setContentsMargins(0, 0, 0, 0); nb.setSpacing(4); nb.addWidget(self.notice_term, 1); nb.addWidget(self.notice_undo, 0, Qt.AlignmentFlag.AlignLeft)
+        self.notice_undo.setVisible(False); self._notice_undo = None; self._notice_t = QTimer(self); self._notice_t.setSingleShot(True); self._notice_t.timeout.connect(self._clear_notice)
+        self.notice_undo.clicked.connect(self._notice_undo_clicked)
+        self._log_notice("terminal ready: notices appear here", boot=True)
+        sl.addWidget(self.notice_box, 1); sl.addWidget(self.btn_pf)          # v4.2: ARM on top, PRE-FLIGHT last (bottom)
+        self.btn_disarm.press_color, self.btn_land.press_color = T.RED, T.ACC
+        self.drawer = QWidget(); dl = QHBoxLayout(self.drawer); dl.setContentsMargins(0, 0, 0, 0); dl.setSpacing(6)          # collapsible right drawer: the MOVE card
+        from .components.text3d import DrawerHandle; self.btn_drawer = DrawerHandle(); self.btn_drawer.setCheckable(True); self.btn_drawer.setFixedWidth(HANDLE_W); self.btn_drawer.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        self.btn_drawer.setCursor(Qt.CursorShape.PointingHandCursor); self.btn_drawer.setFont(T.f_label(10))
+        self.btn_drawer.setStyleSheet(f"QPushButton{{background:{T.PANEL};color:{T.DIM};border:1px solid {T.HAIR2};border-radius:6px;padding:0;}} QPushButton:hover{{border-color:{T.ACC};color:{T.TXT};}} QPushButton:checked{{border-color:{T.ACC};color:{T.ACC};}}")
+        self.move_card.setFixedWidth(DRAWER_W); dl.addWidget(self.move_card); dl.addWidget(self.btn_drawer)
+        self.btn_drawer.toggled.connect(self.set_drawer); self.set_drawer(False)
         self.left, self.side, self.sl = left, side, sl
-        self.body = body = QHBoxLayout(); body.setContentsMargins(14, 10, 14, 10); body.setSpacing(14); body.addLayout(left, 1); body.addWidget(side, 0)
-        root = QVBoxLayout(self); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0); root.addLayout(body, 1)
+        self.body = body = QHBoxLayout(); body.setContentsMargins(0, 0, 0, 0); body.setSpacing(12); body.addWidget(self.drawer, 0); body.addLayout(left, 1); body.addWidget(side, 0)          # v4.1: MOVE drawer LEFT, action rail RIGHT
+        root = QVBoxLayout(self); root.setContentsMargins(14, 10, 14, 10); root.setSpacing(8); self.root_l = root; root.addWidget(self.strip); root.addLayout(body, 1)
         # --- wiring
         self.btn_main.activated.connect(self.on_main)
         self.btn_disarm.clicked.connect(self.do_disarm)
         self.btn_land.clicked.connect(self.do_land)
         self.move_card.runRequested.connect(self.on_move_run)
+        self.scene.video_clicked.connect(self._on_video_click)           # Nimbus style: click a floor point on the live video
         self.move_card.stopRequested.connect(self.on_move_stop)
         self.height_field.valueChanged.connect(self.on_height)
         self.preflight.row_clicked.connect(self._row_clicked)
@@ -265,41 +277,73 @@ class FlyPage(QWidget):
         for b in list(self.mode_btns.values()) + [self.btn_explore]: b.set_compact(on)
         self.mode_text.setVisible(not on); self._explore_sig = None; self._mode_sig = None       # re-style / re-label for the new size
         self.preflight.set_compact(on); self.strip.set_compact(on)
-        self.sl.setSpacing(4 if on else 6); self.left.setSpacing(8 if on else 8)
-        self.body.setContentsMargins(14, 6 if on else 10, 14, 6 if on else 10)
-        self.updateGeometry()
+        self.sl.setSpacing(10); self.left.setSpacing(8)
+        self.root_l.setContentsMargins(14, 6 if on else 10, 14, 6 if on else 10)
+        self._right_compact(); self.updateGeometry()
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
         self.set_compact(self.height() < self.COMPACT_BELOW)
         self._fit_side()
 
+    def set_drawer(self, open_: bool) -> None:
+        """Show / hide the MOVE drawer (visual only): closed = the video gets the whole width."""
+        open_ = bool(open_)
+        self.move_card.setVisible(open_)
+        self.btn_drawer.blockSignals(True); self.btn_drawer.setChecked(open_); self.btn_drawer.blockSignals(False)
+        self.btn_drawer.update()
+        self.btn_drawer.setToolTip("Close the MOVE drawer" if open_ else "Open the MOVE drawer (legs, speed, click-to-go)")
+        self.updateGeometry()
+
+    def _right_compact(self) -> None:
+        """The right column: compact flight blocks, so the MOVE card gets the height."""
+        cl = self.height_card.layout(); cl.setContentsMargins(12, 6, 12, 6); cl.setSpacing(2); self.height_card.body.setSpacing(2)
+        ml = self.mode_card.layout(); ml.setContentsMargins(12, 6, 12, 6); ml.setSpacing(2); self.mode_card.body.setSpacing(4)
+        for b in list(self.mode_btns.values()) + [self.btn_explore]: b.set_compact(True)
+        self.mode_text.setVisible(False)
+        self.height_card.set_title(""); self.mode_card.set_title("")                  # the stepper and the three tiles speak for themselves (tooltips name them)
+        self.height_card.setToolTip("Target height"); self.mode_card.setToolTip("Flight mode: ALT HOLD | POS HOLD | EXPLORE")
+
     def _fit_side(self) -> None:
-        """The right column fills the scene+timeline block: spare height goes first to the pre-flight rows (24..40 px), the rest to the action buttons / target height / mode."""
-        sl = self.sl; m = self.body.contentsMargins()
-        side_h = self.height() - m.top() - m.bottom()
-        on = bool(self._compact)
-        main0, act0, fld0 = (44, 40, 56) if on else (80, 60, 80)
-        mode_btn0 = 38 if on else 56
-        why_h = 0
-        n = max(1, len(self.preflight._rows))
-        mode_txt0 = 14 if on else 18
-        cm = self.height_card.layout().contentsMargins(); card_x = cm.top() + cm.bottom() + 20 + self.height_card.layout().spacing()
-        mm = self.mode_card.layout().contentsMargins(); mode_x = mm.top() + mm.bottom() + 20 + (1 if on else 3) * self.mode_card.body.spacing()      # the mode card: margins, title, gaps
-        mode_rows = (2 * mode_btn0) if on else (2 * mode_btn0 + mode_txt0)                                                                     # Row 1: ALT | POS; Row 2: EXPLORE full-width
-        fixed = main0 + act0 + why_h + fld0 + card_x + mode_rows + mode_x + 28 + sl.spacing() * 5
-        pf_min = self.preflight.min_height_for(22, False)
-        self.side.min_h = int(fixed + pf_min)
-        extra = max(0, side_h - fixed - pf_min)
-        pf_x = min(extra * 0.22, 12 * n + 16); rest = extra - pf_x
-        self.btn_main.setFixedHeight(int(main0 + rest * 0.24))
-        for b in (self.btn_disarm, self.btn_land):
-            b.setFixedHeight(int(act0 + rest * 0.14))
-        fh = int(fld0 + rest * 0.30)
-        self.height_field.setMinimumSize(300, fh); self.height_field.setMaximumHeight(fh)
-        if not on: self.mode_text.setMinimumHeight(int(mode_txt0 + rest * 0.08))
-        for b in list(self.mode_btns.values()) + [self.btn_explore]:
-            b.setFixedHeight(int(mode_btn0 + min(24, rest * 0.14)))
+        """Right column (v3): PRE-FLIGHT status 34, ARM 52, DISARM / LAND 42, target height 52, the three mode tiles 42; the MOVE card takes ALL the rest."""
+        sl = self.sl; row_sp = 12
+        self.btn_pf.setFixedHeight(32); self.btn_main.setFixedHeight(74)
+        for b in (self.btn_disarm, self.btn_land): b.setFixedHeight(40)
+        self.height_field.setMinimumSize(RAIL_W - 28, 52); self.height_field.setMaximumHeight(52)
+        for b in list(self.mode_btns.values()) + [self.btn_explore]: b.setFixedHeight(40)
+        cm = self.height_card.layout().contentsMargins(); mm = self.mode_card.layout().contentsMargins()
+        fixed = 32 + 74 + 40 * 2 + row_sp * 1 + (52 + cm.top() + cm.bottom() + self.height_card.layout().spacing()) + (40 * 3 + mm.top() + mm.bottom() + self.mode_card.body.spacing() * 3) + sl.spacing() * 5
+        self.side.min_h = int(fixed + 56)          # + the terminal notice box
+
+    def _log_notice(self, message: str, boot: bool = False) -> None:
+        import html
+        t = time.strftime("%H:%M:%S")
+        self._notice_lines.append(f'<span style="color:{T.FAINT}">{t}</span> <span style="color:{T.OK}">&gt;</span> <span style="color:{T.DIM if boot else T.TXT}">{html.escape(str(message))}</span>')
+        self._notice_lines = self._notice_lines[-40:]; self.notice_term.setHtml("<br>".join(self._notice_lines[-2:])); self.notice_term.setToolTip("Recent notices:\n" + "\n".join(__import__("re").sub("<[^>]+>", "", x).replace("&gt;", ">") for x in self._notice_lines[-12:]))          # the box shows the last 2 notices whole; the tooltip lists 12
+        sb = self.notice_term.verticalScrollBar(); sb.setValue(sb.maximum())
+
+    def notice(self, message: str, undo=None, timeout_ms: int = 5000) -> None:
+        """The ONE place notices appear (v4.4): a terminal-style box in the right rail between EXPLORE and PRE-FLIGHT (time-stamped lines, newest last, long text wraps). An Undo (DISARM / LAND) shows under it for a few seconds."""
+        self._notice_last = str(message); self._log_notice(message); self._notice_undo = undo; self.notice_undo.setVisible(undo is not None)
+        if undo is not None: self._notice_t.start(max(3000, int(timeout_ms) + 3000))
+
+    def _clear_notice(self) -> None:
+        self.notice_undo.setVisible(False); self._notice_undo = None
+
+    def _notice_undo_clicked(self) -> None:
+        u, self._notice_undo = self._notice_undo, None; self._clear_notice()
+        if callable(u): u()
+
+    def _show_preflight(self) -> None:
+        pop = self._pf_pop; pop.adjustSize(); pop.resize(T.RIGHT_COL_W, max(pop.sizeHint().height(), 60))
+        pt = self.btn_pf.mapToGlobal(self.btn_pf.rect().topRight()); pop.move(max(0, pt.x() - pop.width()), max(0, pt.y() - pop.height() - 4)); pop.show()          # the chip is at the bottom right: the list opens upward, right-aligned
+
+    def _update_pf_chip(self, checks) -> None:
+        vis = [c for c in checks if not getattr(c, "hidden", False) and c.id != "armed"]
+        n_ok = sum(1 for c in vis if c.ok); bad = [c for c in vis if not c.ok and c.blocking]
+        mark, col = ("\u2714", T.OK) if n_ok == len(vis) else (("\u2716", T.RED) if bad else ("\u26a0", T.AMB))
+        self.btn_pf.setText(f"PRE-FLIGHT  {mark}  {n_ok}/{len(vis)}  \u25b8")
+        self.btn_pf.setStyleSheet(f"QPushButton{{background:{T.PANEL};color:{T.DIM};border:1px solid {T.HAIR2 if not bad else T.RED};border-radius:6px;padding:0 12px;text-align:left;font-weight:600;font-size:10px;}} QPushButton:hover{{border-color:{T.ACC};}}")
 
     # --- live video on the scene (shared VideoSource, same instance as the VIDEO tab) ---------------------
     def showEvent(self, e) -> None:
@@ -411,17 +455,6 @@ class FlyPage(QWidget):
         if hasattr(self.win, "say"):
             self.win.say(msg)
 
-    def _set_right_tab(self, idx: int) -> None:
-        self.right_stack.setCurrentIndex(idx)
-        for i, tb in ((0, self.btn_tab_pf), (1, self.btn_tab_move)):
-            on = i == idx
-            tb.setChecked(on)
-            tb.setStyleSheet(
-                f"QPushButton{{background:{T.PANEL if on else 'transparent'};color:{T.ACC if on else T.DIM};"
-                f"border:1px solid {T.ACC if on else T.HAIR2};border-radius:4px;padding:0px 8px;}}"
-                f"QPushButton:hover{{border-color:{T.ACC};}}"
-            )
-
     def on_mode(self, mode: str) -> None:
         res = self.director.set_mode(mode)
         if res.ok:
@@ -432,13 +465,48 @@ class FlyPage(QWidget):
         else:
             self.say(res)
 
-    # --- MOVE: inline in the right-column stack (no floating dialog) -------------------------------------
+    # --- MOVE: the panel under the video (v2: always visible, no tabs) ---------------------------------------
     def open_move(self) -> None:
-        self._set_right_tab(1)
+        self.set_drawer(True); self.move_card.fwd[0].setFocus()
+
+    def _click_camera(self, fw: int, fh: int):
+        cam = getattr(self, "_click_cam", None)
+        if cam is None or cam.size != (fw, fh):
+            from nimbus_core.click_to_floor import ClickCamera
+            self._click_cam = cam = ClickCamera(fw, fh)
+        return cam
+
+    def _on_video_click(self, u: float, v: float, fw: int, fh: int, shift: bool) -> None:
+        """Click on the live video: the floor point under the pixel (level forward camera, real range height, FC attitude) becomes ONE move leg. Plain click: sets the target and the MOVE legs (RUN MOVE sends it,
+        or the click does when 'Click = GO' is ticked). Shift+click on a floor mark: asks its distance ahead and calibrates the lens focal scale (saved in config/click_calibration.json)."""
+        try:
+            m = self.win.model; dec = m.state.decoded; o = dec.get("optrange") or {}; a = dec.get("attitude") or {}
+            rng = o.get("distance_m")
+            if not m.connected or rng is None or rng < 0.2:
+                self._set_status("Click on the video: needs the link and a range reading above 0.2 m (take off first)"); return
+            pitch = math.degrees(a.get("pitch_rad", 0.0)); roll = math.degrees(a.get("roll_rad", 0.0)); cam = self._click_camera(fw, fh)
+            if shift:
+                from PyQt6.QtWidgets import QInputDialog
+                d, ok = QInputDialog.getDouble(self, "Calibrate the click", "How far ahead of the drone is this floor mark (m)?", 1.5, 0.3, 6.0, 2)
+                if not ok: return
+                sc, msg = cam.calibrate(u, v, rng, d, pitch, roll); self._set_status(msg); self.win.say(msg, "ok" if sc else "warn"); return
+            leg, why = cam.leg_from_click(u, v, rng, pitch, roll)
+            if leg is None:
+                self.scene.clear_click_marker(); self._set_status(why); return
+            f, r = leg; self.scene.set_click_marker(u, v, f"{f:+.2f} m fwd, {r:+.2f} m right")
+            self.move_card.set_click_leg(f, r)
+            if not self.move_card.click_go(): self.set_drawer(True)          # the target and RUN are in the drawer
+            if self.move_card.click_go():
+                self.on_move_run([(f, r)], self.move_card.speed())
+            else:
+                self._set_status(f"Target {f:+.2f} m forward, {r:+.2f} m right: press RUN MOVE to go")
+        except Exception as e:                                                                  # noqa: BLE001  never let a click crash the GCS
+            self._set_status(f"Click ignored: {e}")
 
     def on_move_run(self, legs, speed) -> None:
         vb = getattr(self.win, "vision_bar", None)
-        if vb is not None and "depth" in getattr(vb, "btns", {}) and not vb.btns["depth"].isChecked():
+        import os
+        if os.environ.get("DRONEFORGE_NO_AUTO_DEPTH") != "1" and vb is not None and "depth" in getattr(vb, "btns", {}) and not vb.btns["depth"].isChecked():       # DRONEFORGE_NO_AUTO_DEPTH=1: do not start the depth model (a CPU-only laptop)
             vb.btns["depth"].setChecked(True)                                      # ensure Depth Anything 3 obstacle brake is active during MOVE
         res = self.director.move(legs, speed)
         if res.ok: self.move_card.remember(); self._set_status(res.message)
@@ -450,13 +518,8 @@ class FlyPage(QWidget):
     def _refresh_move(self, ph: str) -> None:
         au = self.win.model.core.autonomy; st = au.move_status() if hasattr(au, "move_status") else {"active": False, "text": ""}
         can = ph == "holding" and not getattr(au, "explore", False) and not getattr(au, "explore_pending", False)
-        self.btn_tab_move.setText("\u25cf MOVE  (M)" if st["active"] else "MOVE  (M)")
         self.move_card.set_state(can, st["active"], st["text"])
         if ph != self._last_phase:
-            if ph == "holding" and not getattr(au, "explore", False):
-                self._set_right_tab(1)
-            elif ph in ("ready", "landed", "disconnected"):
-                self._set_right_tab(0)
             self._last_phase = ph
 
     def on_explore(self) -> None:
@@ -550,7 +613,7 @@ class FlyPage(QWidget):
                 _g, level = check_mark(c.ok, c.blocking)
                 state = "ready" if c.ok else (c.detail or "check")
                 rows.append((c.id, c.label, state, level))
-            self.preflight.set_checks(rows); self._fit_side()
+            self.preflight.set_checks(rows); self._update_pf_chip(checks); self._fit_side()
         # readouts
         dec = m.state.decoded
         o, k, a = dec.get("optrange"), dec.get("kinematic"), dec.get("attitude")

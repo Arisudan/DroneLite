@@ -14,15 +14,20 @@ class TopTabs(QWidget):
 
     def __init__(self, labels=(), parent=None):
         super().__init__(parent)
-        self._labels = list(labels); self._i = 0; self._hover = -1
+        self._labels = list(labels); self._i = 0; self._hover = -1; self._pad = 40
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus); self.setMouseTracking(True); self.setFixedHeight(theme.TOP_BAR_H)
         self.setMinimumWidth(int(self._layout()[-1][1]) if self._labels else 0)
 
     def _layout(self):
         fm = QFontMetricsF(theme.f_label(12)); x = 0.0; out = []
         for t in self._labels:
-            w = fm.horizontalAdvance(t.upper()) + 40; out.append((x, x + w)); x += w
+            w = fm.horizontalAdvance(t.upper()) + self._pad; out.append((x, x + w)); x += w
         return out or [(0, 0)]
+
+    def set_pad(self, pad: int) -> None:
+        """The space around a tab label (40 px; 24 px in a narrow window)."""
+        if pad != self._pad:
+            self._pad = pad; self.setMinimumWidth(int(self._layout()[-1][1]) if self._labels else 0); self.updateGeometry(); self.update()
 
     def sizeHint(self):
         from PyQt6.QtCore import QSize

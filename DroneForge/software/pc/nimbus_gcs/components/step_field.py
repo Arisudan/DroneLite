@@ -51,6 +51,9 @@ class StepField(QWidget):
             self.set_value(self._v + n * self._step, emit=True)
 
     def _btn_rects(self):
+        if self.height() < 64:                       # slim variant (the FLY rail): 40 px buttons, centred
+            cy = self.height() / 2
+            return QRectF(0, cy - 20, 40, 40), QRectF(self.width() - 40, cy - 20, 40, 40)
         cy = self.height() / 2
         return QRectF(0, cy - 24, 48, 48), QRectF(self.width() - 48, cy - 24, 48, 48)
 
@@ -77,8 +80,8 @@ class StepField(QWidget):
 
     def paintEvent(self, e):
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing); p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-        w, h = self.width(), self.height(); cy = (h - 16) / 2
-        m, pl = QRectF(0, cy - 24, 48, 48), QRectF(w - 48, cy - 24, 48, 48)
+        w, h = self.width(), self.height(); slim = h < 64; cy = h / 2 if slim else (h - 16) / 2
+        m, pl = self._btn_rects() if slim else (QRectF(0, cy - 24, 48, 48), QRectF(w - 48, cy - 24, 48, 48))
         for r, name, d, lim in ((m, "minus", -1, self._v <= self._min), (pl, "plus", 1, self._v >= self._max)):
             path = QPainterPath(); path.addRoundedRect(r.adjusted(.5, .5, -.5, -.5), 24, 24)
             if self._down == d:
@@ -89,13 +92,15 @@ class StepField(QWidget):
                 q.setStyle(Qt.PenStyle.CustomDashLine); q.setDashPattern([3, 3])
             p.setPen(q); p.setBrush(Qt.BrushStyle.NoBrush); p.drawPath(path)
             icons.draw_icon(name, p, r.center(), theme.qcolor(theme.DISABLED if dim else theme.TXT), 20)
-        f = theme.f_xl(72 if h >= 96 else 40); fm = QFontMetricsF(f); nw = fm.horizontalAdvance(self.text())
-        uf = theme.f_l(18); uw = QFontMetricsF(uf).horizontalAdvance(self._unit)
+        f = theme.f_l(30) if slim else theme.f_xl(72 if h >= 96 else 40); fm = QFontMetricsF(f); nw = fm.horizontalAdvance(self.text())
+        uf = theme.f_l(14 if slim else 18); uw = QFontMetricsF(uf).horizontalAdvance(self._unit)
         x0 = (w - nw - 6 - uw) / 2
         p.setFont(f); p.setPen(theme.qcolor(theme.TXT if self._enabled else theme.DISABLED))
         base = cy + (fm.ascent() - fm.descent()) / 2 + 2
         p.drawText(QPointF(x0, base), self.text())
         p.setFont(uf); p.setPen(theme.qcolor(theme.DIM)); p.drawText(QPointF(x0 + nw + 6, base), self._unit)
+        if slim:
+            self.setToolTip(f"Target height. STEP {self._step:g} {self._unit}   ·   {self.range_text()}"); return
         p.setFont(theme.f_mono(10)); p.setPen(theme.qcolor(theme.FAINT))
         p.drawText(QRectF(0, h - 18, w, 16), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                    f"STEP {self._step:g} {self._unit}   ·   {self.range_text()}")

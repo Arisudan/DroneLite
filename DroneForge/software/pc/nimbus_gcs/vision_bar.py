@@ -31,26 +31,26 @@ class VisionBar(QWidget):
         super().__init__()
         self.win = win; self.setObjectName("visionBar")
         self.engine = VisionProcess(lambda: get_source(win).latest_with_time())      # the models run in their own process: the video and the GUI stay at 30 fps
-        outer = QHBoxLayout(self); outer.setContentsMargins(14, 2, 14, 8); outer.setSpacing(0)
+        outer = QHBoxLayout(self); outer.setContentsMargins(12, 0, 12, 6); outer.setSpacing(0)
         box = QFrame(self); box.setObjectName("visionBox")
         box.setStyleSheet(f"#visionBox {{ background:{T.PANEL}; border:1px solid {T.HAIR}; border-radius:6px; }}")
         outer.addWidget(box)
-        h = QHBoxLayout(box); h.setContentsMargins(16, 8, 16, 8); h.setSpacing(12)
+        h = QHBoxLayout(box); h.setContentsMargins(12, 4, 12, 4); h.setSpacing(8)
         lab = QLabel("VISION"); lab.setFont(T.f_label(10)); lab.setStyleSheet(f"color:{T.DIM};letter-spacing:2px"); h.addWidget(lab); h.addSpacing(8)
         self.btns = {}
         for k in ENGINES:
-            b = QPushButton(LABELS[k]); b.setCheckable(True); b.setFixedHeight(36); b.setMinimumWidth(92); b.setFont(T.f_body(12)); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setToolTip(TIPS[k])
+            b = QPushButton(LABELS[k]); b.setCheckable(True); b.setFixedHeight(30); b.setMinimumWidth(80); b.setFont(T.f_body(12)); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setToolTip(TIPS[k])
             b.toggled.connect(lambda on, kk=k: self._toggle(kk, on)); self.btns[k] = b; h.addWidget(b)
-        self.name = QLineEdit(); self.name.setPlaceholderText("name"); self.name.setFixedWidth(120); self.name.setFixedHeight(34)
-        self.btn_enroll = QPushButton("Save face"); self.btn_enroll.setFixedHeight(34); self.btn_enroll.clicked.connect(self._enroll)
+        self.name = QLineEdit(); self.name.setPlaceholderText("name"); self.name.setFixedWidth(120); self.name.setFixedHeight(30)
+        self.btn_enroll = QPushButton("Save face"); self.btn_enroll.setFixedHeight(30); self.btn_enroll.clicked.connect(self._enroll)
         h.addWidget(self.name); h.addWidget(self.btn_enroll)
-        self.btn_map = QPushButton("MAP"); self.btn_map.setCheckable(True); self.btn_map.setFixedHeight(36); self.btn_map.setMinimumWidth(84)
+        self.btn_map = QPushButton("MAP"); self.btn_map.setCheckable(True); self.btn_map.setFixedHeight(30); self.btn_map.setMinimumWidth(72)
         self.btn_map.setFont(T.f_body(12)); self.btn_map.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_map.setToolTip("Start / stop the RTAB-Map mapping & explorer pipeline (map.sh start --rectify / stop)")
         self.btn_map.clicked.connect(self._toggle_map); h.addWidget(self.btn_map)
         self.note = QLabel(""); self.note.setFont(T.f_body(11)); self.note.setStyleSheet(f"color:{T.DIM}"); self.note.setMinimumWidth(180)
         h.addWidget(self.note, 1)
-        self.setMinimumHeight(62)
+        self.setMinimumHeight(46)
         self.setStyleSheet(f"#visionBar {{ background:{T.BG}; }}")
         self._style(); self._t_calm = None; self._t_hold = None; self._auto_vo = False; self._last_aid = 0.0; self.aid_sent = 0; self._msg = ""; self.aid_fw = AidSupport()      # does this FC firmware take the aid (v4.7 ST)? asked of the FC
         self._timer = QTimer(self); self._timer.timeout.connect(self._tick); self._timer.start(int(1000 / AID_HZ))
@@ -72,7 +72,7 @@ class VisionBar(QWidget):
         for k, b in self.btns.items():
             on = b.isChecked(); b.setText(("● " if on else "") + LABELS[k])
             b.setStyleSheet(f"QPushButton{{background:{T.ACC if on else T.BG};color:{T.ON_ACC if on else T.TXT};border:1px solid {T.ACC if on else T.HAIR2};"
-                            f"border-radius:6px;padding:0 18px;font-weight:{700 if on else 400};}}"
+                            f"border-radius:6px;padding:0 12px;font-weight:{700 if on else 400};}}"
                             f"QPushButton:hover{{border-color:{T.ACC};}}")
         if hasattr(self, "btn_map"):
             on = self.btn_map.isChecked(); self.btn_map.setText(("● " if on else "") + "MAP")

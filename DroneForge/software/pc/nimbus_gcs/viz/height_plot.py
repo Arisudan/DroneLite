@@ -100,7 +100,7 @@ class HeightPlot(QWidget):
             k += step
         # legend (top right)
         lx = px1; ly = py0 - 24; lf = T.f_label(10)
-        for name, kind in (("RANGE", "rng"), ("ACTUAL", "act"), ("TARGET", "tgt")):
+        for name, kind in (() if W < 520 else (("RANGE", "rng"), ("ACTUAL", "act"), ("TARGET", "tgt"))):          # a narrow plot (next to the MOVE panel) has no room for the legend
             draw_text(p, lx, ly + 4, name, lf, T.DIM, "r"); lx -= text_w(name, lf) + 8
             p.setPen(self._series_pen(kind)); p.drawLine(QPointF(lx - 22, ly), QPointF(lx, ly)); lx -= 46
         # series

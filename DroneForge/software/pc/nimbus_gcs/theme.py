@@ -12,9 +12,11 @@ import os
 from PyQt6.QtGui import QColor, QFont, QFontDatabase
 
 # ---- colour tokens ---------------------------------------------------------------------------------------------------
-BG, PANEL, HAIR, HAIR2 = "#181C23", "#20252E", "#313948", "#454F61"          # brighter slate (was near-black #090A0C): lifted 2026-11-21, same layout and accent
-TXT, DIM, FAINT, DISABLED = "#F6F8FB", "#B0B9C7", "#8791A1", "#657083"
-ACC, AMB, RED = "#B9D6FF", "#F0B94D", "#EF5A5F"
+BG, PANEL, HAIR, HAIR2 = "#0F1318", "#171C24", "#2B3442", "#44506A"          # brighter slate (was near-black #090A0C): lifted 2026-11-21, same layout and accent
+TXT, DIM, FAINT, DISABLED = "#EEF2F7", "#A9B4C2", "#8B96A6", "#657083"
+ELEV = "#1F2630"          # raised surface (rail, drawer)
+ACC, AMB, RED, OK = "#7FB5FF", "#FFB224", "#FF6B6F", "#4FD08A"          # 2026-12-04 indoor palette (WCAG ratios on #0F1318 / #171C24 all >= 6.2)
+SAFE_BG = "#C62E33"       # SAFE button fill: white text = 5.47:1
 ACC_DEEP = "#8FB5F2"          # pressed / hover companion of ACC
 ON_ACC = "#0B1626"            # text on an ACC fill
 
@@ -90,7 +92,7 @@ QPushButton:hover {{ border-color: {DIM}; }} QPushButton:pressed {{ background: 
 QPushButton:disabled {{ color: {DISABLED}; border: 1px dashed {HAIR2}; background: transparent; }}
 QPushButton#primary {{ background: {ACC}; color: {ON_ACC}; border: 1px solid {ACC}; }}
 QPushButton#primary:hover {{ background: {ACC_DEEP}; }} QPushButton#primary:disabled {{ background: transparent; color: {DISABLED}; border: 1px dashed {HAIR2}; }}
-QPushButton#danger {{ background: {RED}; color: #ffffff; border: 1px solid {RED}; letter-spacing: 2px; font-weight: 700; }}
+QPushButton#danger {{ background: {SAFE_BG}; color: #ffffff; border: 1px solid {SAFE_BG}; letter-spacing: 2px; font-weight: 700; }}
 QPushButton#ghost {{ background: transparent; border: 1px solid transparent; color: {DIM}; }} QPushButton#ghost:hover {{ color: {TXT}; }}
 QPushButton#seg {{ background: transparent; border: none; border-bottom: 2px solid transparent; border-radius: 0; color: {DIM}; padding: 8px 12px; letter-spacing: 1.4px; }}
 QPushButton#seg:checked {{ color: {TXT}; border-bottom: 2px solid {ACC}; }} QPushButton#seg:hover {{ color: {TXT}; }}

@@ -70,6 +70,7 @@ class HoldButton(QWidget):
 
     def set_enabled_with_reason(self, ok: bool, reason: str = ""):
         self._enabled, self._reason = bool(ok), ("" if ok else reason)
+        self.setToolTip(self._reason)
         if not ok:
             self._abort(emit=False)
         self.update()
@@ -136,7 +137,9 @@ class HoldButton(QWidget):
         r = QRectF(self.rect()); cy = r.center().y()
         if self._enabled:
             path = QPainterPath(); path.addRoundedRect(r, theme.RADIUS["m"], theme.RADIUS["m"])
-            g = QLinearGradient(0, r.top(), 0, r.bottom()); g.setColorAt(0, QColor(theme.ACC).lighter(106)); g.setColorAt(1, QColor(theme.ACC_DEEP).lighter(112))
+            green = self._t0 is not None and self._label.upper().startswith("ARM")      # pressed (held) ARM turns green; TAKE OFF stays blue
+            c0, c1 = (QColor(theme.OK), QColor(theme.OK).darker(115)) if green else (QColor(theme.ACC), QColor(theme.ACC_DEEP))
+            g = QLinearGradient(0, r.top(), 0, r.bottom()); g.setColorAt(0, c0.lighter(106)); g.setColorAt(1, c1.lighter(112))
             p.fillPath(path, g)
             ink, sub = QColor(theme.ON_ACC), QColor(theme.ON_ACC); sub.setAlpha(175)
         else:
@@ -151,12 +154,9 @@ class HoldButton(QWidget):
             p.drawArc(ring, 90 * 16, -int(360 * 16 * self._progress))
         icons.draw_icon(self._icon, p, ring.center(), ink, 22)
         x = r.left() + 88
-        big = r.height() >= 80                                   # compact (short window) variant: smaller label, same layout
+        big = r.height() >= 70                                   # compact (short window) variant: smaller label, same layout
         f = theme.f_label(24 if big else 18); f.setWeight(f.Weight.Black); f.setLetterSpacing(f.SpacingType.AbsoluteSpacing, 3.2)
-        p.setFont(f); p.setPen(ink); p.drawText(QRectF(x, cy - (36 if big else 28), r.width() - 140, 36 if big else 28), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom, self._label)
-        p.setFont(theme.f_label(10)); p.setPen(sub)
-        p.drawText(QRectF(x, cy + (4 if big else 2), r.width() - 100, 24), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop,
-                   (self._hint if self._enabled else self._reason) if (self._enabled or self._reason) else "")
+        p.setFont(f); p.setPen(ink); p.drawText(QRectF(x, cy - 20, r.width() - 140, 40), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._label)      # v4.4: the label alone, centred (no sub text; the reason is in the tooltip)
         if self._progress > 0:
             p.setFont(theme.f_mono(13)); p.drawText(QRectF(r.left(), cy - 12, r.width() - 24, 24), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, f"{int(self._progress * 100)} %")
         if self.hasFocus():

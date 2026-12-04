@@ -10,7 +10,7 @@ void xyDefaults(xyParams_t *p)
     p->test_deg = 2.5f; p->test_s = 0.8f; p->test_min_dv = 0.08f; p->calm_speed = 0.50f; p->calm_s = 0.5f;
     p->runaway_speed = 1.0f; p->runaway_s = 1.0f; p->runaway_pos = 2.5f;
     p->skip_test = 1.0f;
-    p->stick_db = 2.0f; p->brake_speed = 0.15f; p->brake_s = 0.2f; p->aid_max_m = 3.0f; p->climb_trim = 3.0f; p->climb_aid = 1.0f; p->vel_max = 0.50f; p->vel_deg = 6.0f; p->vel_ki = 1.0f;      /* stick_db 2.0 = stick-through can never trigger (the stick is +-1.0), as v4.6-rev1. v4.7.4R: climb_trim 3 deg/m = the level trim is learned from the drift speed during the take-off climb (v4.7.3R: 0), so POS HOLD starts with the level error compensated. The VO aid (aid_max_m) is kept */
+    p->stick_db = 2.0f; p->brake_speed = 0.15f; p->brake_s = 0.2f; p->aid_max_m = 3.0f; p->climb_trim = 3.0f; p->climb_aid = 1.0f; p->vel_max = 0.50f; p->vel_deg = 6.0f; p->vel_kv = 8.0f; p->vel_ki = 1.0f;      /* stick_db 2.0 = stick-through can never trigger (the stick is +-1.0), as v4.6-rev1. v4.7.4R: climb_trim 3 deg/m = the level trim is learned from the drift speed during the take-off climb (v4.7.3R: 0), so POS HOLD starts with the level error compensated. The VO aid (aid_max_m) is kept */
 }
 
 void xyStart(xyState_t *s) { memset(s, 0, sizeof(*s)); s->active = true; }
@@ -128,6 +128,7 @@ void xyUpdateVel(xyState_t *s, const xyParams_t *p, float dt, float forward, flo
     s->p[0] = s->p[1] = 0.0f;                                         /* no position term: the command's end point is the next hold point */
     const float vm = p->vel_max > 0.0f ? p->vel_max : 0.30f;
     const float md = p->vel_deg > 0.0f ? p->vel_deg : p->max_deg;       /* v4.9.3: the velocity mode's own tilt limit */
+    const float kvv = p->vel_kv > 0.0f ? p->vel_kv : p->kv;               /* v4.9.4: the velocity mode's own speed gain */
     const float vr[2] = { clampf_(vref_f, -vm, vm), clampf_(vref_r, -vm, vm) };
     const float v[2] = { forward, right };
     const float spd = sqrtf(forward * forward + right * right);
@@ -144,7 +145,7 @@ void xyUpdateVel(xyState_t *s, const xyParams_t *p, float dt, float forward, flo
     for (int ax = 0; ax < 2; ax++) {
         if (s->axis_off[ax]) continue;
         const float sg = s->sign[ax] != 0.0f ? s->sign[ax] : 1.0f;     /* nominal signs until the (normally skipped) self-test has run */
-        out[ax] = clampf_(-sg * (p->kv * (v[ax] - vr[ax]) + p->ki * s->i[ax]), -md, md);
+        out[ax] = clampf_(-sg * (kvv * (v[ax] - vr[ax]) + p->ki * s->i[ax]), -md, md);
     }
     s->out[0] = out[1]; s->out[1] = out[0];
     *pitch_deg = out[0]; *roll_deg = out[1];

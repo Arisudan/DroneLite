@@ -41,7 +41,7 @@ def apply_dark(app) -> None:
 
 class MainWindow(QMainWindow):
     """Window shell: header, navigation (five workspaces), workspace hosting, timers and connection handling."""
-    WORKSPACES = ("FLY", "VIDEO", "SETUP", "ANALYZE", "DIAGNOSTICS", "SETTINGS")
+    WORKSPACES = ("FLY", "VIDEO", "SETUP", "ANALYZE", "SETTINGS")          # Diagnostics lives under ANALYZE since 2026-12-04
 
     def __init__(self, model: GcsModel | None = None):
         super().__init__()
@@ -74,6 +74,7 @@ class MainWindow(QMainWindow):
         self._build_workspaces()
         self.tabs.changed.connect(self._nav_changed)
         self.toasts = ToastHost(root)
+        self.toasts.sink = self.fly.notice                                    # notices: one quiet line in the FLY rail, never floating pop-ups
         self.palette = CommandPalette(self); self.notes = NotificationPopup(self)
         self.fast = QTimer(self); self.fast.timeout.connect(self.model.tick); self.fast.start(20)       # controls at 50 Hz
         self.slow = QTimer(self); self.slow.timeout.connect(self.refresh); self.slow.start(100)         # screen at 10 Hz
@@ -100,7 +101,6 @@ class MainWindow(QMainWindow):
         w = add("ANALYZE")
         w.add_page("Flights", lambda: self._reg("flights_page", FlightsPage(self)))
         w.add_page("Live data", lambda: self._reg("live_page", LiveDataPage(self)))
-        w = add("DIAGNOSTICS")
         w.add_page("Diagnostics", lambda: self._reg("diagnostics_page", self._import("diagnostics_page", "DiagnosticsPage", "Diagnostics")))
         w = add("SETTINGS")
         w.add_page("Settings", lambda: self._reg("settings_page", self._import("settings_page", "SettingsPage", "Settings")))
@@ -123,7 +123,7 @@ class MainWindow(QMainWindow):
     # page attribute -> (workspace, sub-tab title): `win.sensor_tab` etc. keep working although pages are built lazily
     _PAGE_SLOTS = {"sensor_tab": ("SETUP", "Setup"), "motor_tab": ("SETUP", "Setup"), "calibration_page": ("SETUP", "Setup"), "radio_page": ("SETUP", "Setup"),
                    "logs_tab": ("ANALYZE", "Flights"), "telemetry_page": ("ANALYZE", "Live data"),
-                   "settings_page": ("SETTINGS", "Settings"), "diagnostics_page": ("DIAGNOSTICS", "Diagnostics"),
+                   "settings_page": ("SETTINGS", "Settings"), "diagnostics_page": ("ANALYZE", "Diagnostics"),
                    "video_page": ("VIDEO", "Video")}
 
     def __getattr__(self, name: str):
@@ -238,7 +238,7 @@ class MainWindow(QMainWindow):
 
     # --- header -------------------------------------------------------------------------------
     def _build_header(self) -> QWidget:
-        """One fixed 56 px row on every page: logo, FLY VIDEO SETUP ANALYZE DIAGNOSTICS SETTINGS, source, DISARMED / MODE / BATT / LINK chips, bell, SAFE."""
+        """One fixed 56 px row on every page: logo, FLY VIDEO SETUP ANALYZE SETTINGS, source, DISARMED / MODE / BATT / LINK chips, bell, SAFE."""
         h = QFrame(); h.setObjectName("topbar"); h.setFixedHeight(T.TOP_BAR_H)
         h.setStyleSheet(f"QFrame#topbar {{ background:{T.BG}; border:none; border-bottom:1px solid {T.HAIR}; }}")
         l = QHBoxLayout(h); l.setContentsMargins(24, 0, 24, 0); l.setSpacing(8)
@@ -268,8 +268,24 @@ class MainWindow(QMainWindow):
         l.addWidget(self.btn_safe)
         return h
 
+    HEADER_NARROW_BELOW = 2000                 # below this width the header drops its optional parts so nothing overlaps (it overlapped at 1366 px)
+
+    def _fit_header(self) -> None:
+        narrow = self.width() < self.HEADER_NARROW_BELOW; very = self.width() < 1340
+        self.brand.setVisible(self.width() >= 2000)
+        self.src_label.setVisible(not narrow)
+        conn = bool(getattr(self.model, "connected", False)); self.port_box.setVisible(not (narrow and conn)); self.btn_rescan.setVisible(not (narrow and conn))        # connected in a narrow window: the port is already chosen
+        self.port_box.setMinimumWidth((70 if very else 96) if narrow else 150); self.port_box.setMaximumWidth(120 if narrow else 230)
+        self.btn_rescan.setText("\u21bb" if narrow else "Rescan"); self.btn_rescan.setFixedWidth(36 if narrow else 72)
+        self.btn_connect.setMinimumWidth(96 if narrow else 104)
+        self.tabs.set_pad((16 if very else 22) if narrow else 40)
+        caps = (not narrow) or (conn and not very)                  # MIDDLE MODE (2026-12-04): connected at 1340 to 2000 px keeps the MODE / LINK captions (the port box and Rescan are hidden then)
+        for c in (self.chip_mode, self.chip_link): c.set_compact(not caps)
+        self.btn_safe.setMinimumWidth(100 if narrow else 112)
+        hl = self.tabs.parentWidget().layout(); hl.setSpacing(6 if narrow else 8); hl.setContentsMargins(12 if narrow else 24, 0, 12 if narrow else 24, 0)
+
     def resizeEvent(self, e) -> None:
-        super().resizeEvent(e); self.brand.setVisible(self.width() >= 2000)
+        super().resizeEvent(e); self._fit_header()
 
     # --- notifications, palette --------------------------------------------------------------
     def show_notifications(self) -> None:
@@ -378,6 +394,8 @@ class MainWindow(QMainWindow):
 
     # --- refresh ------------------------------------------------------------------------------
     def refresh(self) -> None:
+        sig = (self.width() < self.HEADER_NARROW_BELOW, bool(getattr(self.model, "connected", False)))
+        if sig != getattr(self, "_hdr_sig", None): self._hdr_sig = sig; self._fit_header()                 # the header follows the connection state in a narrow window
         m, st = self.model, self.model.state
         s = m.status()
         m.sample()

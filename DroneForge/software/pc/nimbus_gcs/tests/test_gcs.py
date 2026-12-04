@@ -151,7 +151,7 @@ class TestFlightView(unittest.TestCase):
 
 
 EXPECTED = {"FLY": ["Fly"], "VIDEO": ["Video"], "SETUP": ["Setup"],
-            "ANALYZE": ["Flights", "Live data"], "DIAGNOSTICS": ["Diagnostics"], "SETTINGS": ["Settings"]}
+            "ANALYZE": ["Flights", "Live data", "Diagnostics"], "SETTINGS": ["Settings"]}
 
 
 class TestNavigationAndLayout(unittest.TestCase):
@@ -207,7 +207,7 @@ class TestNavigationAndLayout(unittest.TestCase):
             w.sc_ws_next.activated.emit(); self.assertEqual(w.current_workspace(), "ANALYZE")
             w.sc_ws_prev.activated.emit(); w.sc_ws_prev.activated.emit(); self.assertEqual(w.current_workspace(), "VIDEO")
             w.goto("ANALYZE", "Flights"); w.sc_sub_next.activated.emit(); self.assertEqual(w.workspaces["ANALYZE"].current_title(), "Live data")
-            w.sc_sub_prev.activated.emit(); w.sc_sub_prev.activated.emit(); self.assertEqual(w.workspaces["ANALYZE"].current_title(), "Live data")
+            w.sc_sub_prev.activated.emit(); w.sc_sub_prev.activated.emit(); self.assertEqual(w.workspaces["ANALYZE"].current_title(), "Diagnostics")          # wraps: Live data -> Flights -> Diagnostics
             w.goto("SETUP"); w.port_box.lineEdit().setFocus(); _app.processEvents()
             w.sc_nums[0].activated.emit(); self.assertEqual(w.current_workspace(), "SETUP")          # typing in the port box does not switch workspace
             w.say("hello", "warn"); self.assertEqual(w.status_line.text(), "hello"); w._clear_say(); self.assertEqual(w.status_line.text(), "")
@@ -230,7 +230,7 @@ class TestNavigationAndLayout(unittest.TestCase):
         try:
             self.assertIsNone(w.workspaces["FLY"].scroll_area(0), "the Fly page must not be wrapped in a scroll area")
             self.assertLessEqual(w.fly.minimumSizeHint().height(), w.fly.height(), "the Fly page does not fit at 1920x1080")
-            for b in (w.fly.btn_main, w.fly.btn_disarm, w.fly.btn_land, w.fly.scene, w.fly.phase_lbl, w.fly.plot, w.fly.preflight, w.fly.strip, w.fly.height_field):
+            for b in (w.fly.btn_main, w.fly.btn_disarm, w.fly.btn_land, w.fly.scene, w.fly.phase_lbl, w.fly.plot, w.fly.btn_pf, w.fly.btn_drawer, w.fly.strip, w.fly.height_field):
                 self.assertTrue(b.isVisible())
         finally:
             w.model.disconnect(); w.close()
@@ -520,7 +520,7 @@ class TestFlyPage(unittest.TestCase):
 
     def test_top_bar_chips_bell_palette_and_toasts(self):
         w = self.w; w.show(); w.refresh()
-        self.assertEqual(w.tabs._labels, ["FLY", "VIDEO", "SETUP", "ANALYZE", "DIAGNOSTICS", "SETTINGS"])
+        self.assertEqual(w.tabs._labels, ["FLY", "VIDEO", "SETUP", "ANALYZE", "SETTINGS"])
         self.assertEqual(w.chip_arm.value(), "--"); self.assertEqual(w.src_label.text(), "OFFLINE")
         w.model.core.notify("Test caution", "caution", "test"); w.refresh()
         self.assertGreaterEqual(w.bell.count(), 1)
@@ -535,7 +535,7 @@ class TestFlyPage(unittest.TestCase):
         s = {"mode": "STAB*", "connected": True, "sim": False, "bench": False, "lq": 100, "rssi": -50, "battery_pct": 20.0, "battery_v": 13.8}
         w._refresh_chips(s); self.assertEqual(w.chip_batt.level(), "caution"); self.assertEqual(w.chip_arm.value(), "DISARMED")   # battery: amber warning only
         self.assertNotEqual(w.chip_batt.level(), "alarm")
-        w.toasts.show_toast("x", lambda: None); self.assertGreaterEqual(w.toasts.count(), 1)
+        w.toasts.show_toast("x", lambda: None); self.assertEqual(w.toasts.count(), 0, "no floating toast"); self.assertEqual(w.fly._notice_last, "x"); self.assertIn("x", w.fly.notice_term.toPlainText())
 
     def test_preflight_helpers(self):
         from nimbus_gcs.fly_page import check_mark, disabled_reason, first_blocker

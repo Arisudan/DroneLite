@@ -54,6 +54,7 @@ def render_scene(w: int, h: int, dpr: float = 1.0) -> QPixmap:
 
 class SceneView(QWidget):
     pip_clicked = pyqtSignal()
+    video_clicked = pyqtSignal(float, float, int, int, bool)      # click on the live picture: frame pixel u, v, frame width, height, shift held (calibration click)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -62,6 +63,7 @@ class SceneView(QWidget):
         self._alt = 0.0; self._hdg = 0.0; self._vs = 0.0
         self._pip: QWidget | None = None
         self._tag = ""
+        self._mark = None                                  # (u, v, text, t_set): the click-to-move target drawn on the video
         self.setMinimumSize(320, 130)
 
     def set_frame(self, img) -> None:
@@ -77,6 +79,27 @@ class SceneView(QWidget):
 
     def has_frame(self) -> bool:
         return self._frame is not None
+
+    def set_click_marker(self, u: float, v: float, text: str) -> None:
+        import time as _t
+        self._mark = (float(u), float(v), text, _t.monotonic()); self.update()
+
+    def clear_click_marker(self) -> None:
+        self._mark = None; self.update()
+
+    def _video_rect(self):
+        """(x0, y0, scale) of the letter-boxed picture inside the widget, or None without a frame."""
+        if self._frame is None: return None
+        W, H = self.width(), self.height(); fs = self._frame.size(); s = min(W / fs.width(), H / fs.height())
+        return (W - fs.width() * s) / 2, (H - fs.height() * s) / 2, s
+
+    def mousePressEvent(self, e):
+        r = self._video_rect()
+        if r is not None and e.button() == Qt.MouseButton.LeftButton:
+            x0, y0, s = r; fs = self._frame.size(); u = (e.position().x() - x0) / s; v = (e.position().y() - y0) / s
+            if 0.0 <= u < fs.width() and 0.0 <= v < fs.height():
+                self.video_clicked.emit(u, v, fs.width(), fs.height(), bool(e.modifiers() & Qt.KeyboardModifier.ShiftModifier)); return
+        super().mousePressEvent(e)
 
     def set_values(self, alt_m: float, hdg_deg: float, vs_mps: float) -> None:
         self._alt, self._hdg, self._vs = float(alt_m), float(hdg_deg) % 360, float(vs_mps); self.update()
@@ -129,6 +152,16 @@ class SceneView(QWidget):
             tf = T.f_label(11); tw = text_w(self._tag, tf)
             p.fillRect(QRectF(24, 84, tw + 16, 22), col("#000000", 150))
             draw_text(p, 32, 99, self._tag, tf, LABEL_C)
+        if self._mark is not None and self._frame is not None:                       # the click-to-move target
+            import time as _t
+            mu, mv, mtxt, mt = self._mark
+            if _t.monotonic() - mt > 30.0: self._mark = None
+            else:
+                x0, y0, s = self._video_rect(); px, py = x0 + mu * s, y0 + mv * s
+                p.setPen(QPen(col("#FFFFFF", 235), 2)); p.drawEllipse(QPointF(px, py), 14, 14); p.setPen(QPen(col("#00E0A0", 255), 2)); p.drawEllipse(QPointF(px, py), 10, 10)
+                p.drawLine(QPointF(px - 20, py), QPointF(px + 20, py)); p.drawLine(QPointF(px, py - 20), QPointF(px, py + 20))
+                tf = T.f_label(12); tw = text_w(mtxt, tf); bx = min(max(px - tw / 2 - 8, 4), W - tw - 20); by = max(py - 52, 4)
+                p.fillRect(QRectF(bx, by, tw + 16, 24), col("#000000", 190)); draw_text(p, bx + 8, by + 17, mtxt, tf, LABEL_C)
         # crosshair ticks
         p.setPen(QPen(col("#FFFFFF", 120), 1)); mx, my = round(W / 2) + .5, round(H / 2) + .5
         for a, b in ((-24, -10), (10, 24)):

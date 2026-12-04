@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QPainter, QPainterPath, QPen
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
 
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
@@ -18,6 +18,7 @@ class ActionButton(QWidget):
         super().__init__(parent)
         self._label, self._icon = label, icon
         self._enabled, self._reason, self._hover, self._down = True, reason, False, False
+        self.press_color = None                       # optional fill while pressed (FLY page: DISARM red, LAND blue)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus); self.setFixedHeight(72); self.setMinimumWidth(120); self.setMouseTracking(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
@@ -70,14 +71,15 @@ class ActionButton(QWidget):
         if self._enabled:
             path = QPainterPath(); path.addRoundedRect(r.adjusted(.5, .5, -.5, -.5), theme.RADIUS["m"], theme.RADIUS["m"])
             if self._down:
-                p.fillPath(path, theme.qcolor(theme.HAIR))
+                p.fillPath(path, QColor(self.press_color) if self.press_color else theme.qcolor(theme.HAIR))
             p.setPen(QPen(theme.qcolor(theme.DIM if self._hover or self.hasFocus() else theme.HAIR2), 1)); p.setBrush(Qt.BrushStyle.NoBrush); p.drawPath(path)
-            ink = theme.qcolor(theme.TXT)
+            ink = theme.qcolor(theme.ON_ACC if (self._down and self.press_color) else theme.TXT)
         else:
             dashed_outline(p, r, theme.RADIUS["m"], theme.HAIR2); ink = theme.qcolor(theme.FAINT)
-        icons.draw_icon(self._icon, p, QPointF(28, 28), ink, 20)
+        compact = r.height() < 62; cy = r.height() / 2 if compact else 28.0                      # a short button (the FLY right column): icon and label centred, the reason line hidden
+        icons.draw_icon(self._icon, p, QPointF(28, cy), ink, 20)
         f = theme.f_label(12); f.setLetterSpacing(f.SpacingType.AbsoluteSpacing, 2.0)
-        p.setFont(f); p.setPen(ink); p.drawText(QRectF(52, 16, r.width() - 60, 24), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._label)
-        if self._reason:
+        p.setFont(f); p.setPen(ink); p.drawText(QRectF(52, cy - 12, r.width() - 60, 24), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._label)
+        if self._reason and not compact:
             p.setFont(theme.f_body(11)); p.setPen(theme.qcolor(theme.FAINT))
             p.drawText(QRectF(16, 44, r.width() - 24, 20), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self._reason)

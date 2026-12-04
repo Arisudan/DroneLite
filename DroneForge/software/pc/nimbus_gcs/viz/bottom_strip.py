@@ -11,7 +11,7 @@ from .. import theme as T
 from . import col, draw_text, icon_tri, new_painter
 
 CELLS = [("HEIGHT", "m"), ("TARGET", "m"), ("ERROR", "m"), ("RANGE", "m")]
-STRIP_H, STRIP_H_COMPACT = 56, 46
+STRIP_H, STRIP_H_COMPACT = 48, 48          # 2026-12-04: one 48 px health strip
 
 
 class BottomStrip(QWidget):

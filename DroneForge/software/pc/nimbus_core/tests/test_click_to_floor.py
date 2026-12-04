@@ -1,5 +1,6 @@
 """Click-to-floor geometry for a level, forward-facing camera (nimbus_core/click_to_floor.py)."""
 import math
+import os
 import unittest
 
 from nimbus_core import click_to_floor as C
@@ -41,6 +42,33 @@ class TestClickToFloor(unittest.TestCase):
         leg, why = C.click_to_leg(320, 400, 0.46); self.assertEqual(why, ""); self.assertEqual(len(leg), 2)
         leg, why = C.click_to_leg(320, 255, 0.46); self.assertIsNone(leg); self.assertTrue(why)               # too near the horizon
         far = C.floor_to_pixel(3.6, 0.0, 0.46); leg, why = C.click_to_leg(far[0], far[1], 0.46); self.assertIsNone(leg); self.assertIn("at most", why)
+
+
+class TestClickCamera(unittest.TestCase):
+    def _cam(self, scale=None):
+        import tempfile
+        return C.ClickCamera(1280, 720, focal_scale=scale, path=os.path.join(tempfile.mkdtemp(), "cal.json"))
+
+    def test_centre_column_is_straight_ahead_and_left_right_are_symmetric(self):
+        cam = self._cam(1.0); f, r = cam.floor_point(640, 560, 0.46); self.assertGreater(f, 0.5); self.assertAlmostEqual(r, 0.0, places=6)
+        fa, ra = cam.floor_point(640 + 200, 560, 0.46); fb, rb = cam.floor_point(640 - 200, 560, 0.46); self.assertAlmostEqual(fa, fb, places=6); self.assertAlmostEqual(ra, -rb, places=6); self.assertGreater(ra, 0.0)
+
+    def test_lower_in_the_picture_is_nearer(self):
+        cam = self._cam(1.0); d = [cam.floor_point(640, v, 0.46)[0] for v in (700, 600, 500)]; self.assertTrue(d[0] < d[1] < d[2], d)
+
+    def test_calibration_click_sets_the_scale_that_gives_the_known_distance_and_is_saved(self):
+        cam = self._cam(1.0); f0, _ = cam.floor_point(640, 560, 0.46)
+        for known in (f0 * 0.7, f0 * 1.3):
+            sc, msg = cam.calibrate(640, 560, 0.46, known); self.assertIsNotNone(sc, msg); f1, _ = cam.floor_point(640, 560, 0.46); self.assertAlmostEqual(f1, known, delta=0.01 * known)
+        self.assertAlmostEqual(C.load_focal_scale(cam.path), cam.scale, places=3)
+
+    def test_calibration_refuses_nonsense(self):
+        cam = self._cam(1.0); sc, msg = cam.calibrate(640, 200, 0.46, 1.5); self.assertIsNone(sc); self.assertTrue(msg)               # above the horizon
+        sc, msg = cam.calibrate(640, 560, 0.46, 20.0); self.assertIsNone(sc)
+
+    def test_leg_from_click_limits(self):
+        cam = self._cam(1.0); leg, why = cam.leg_from_click(640, 600, 0.46); self.assertEqual(why, ""); self.assertEqual(len(leg), 2)
+        leg, why = cam.leg_from_click(640, 300, 0.46); self.assertIsNone(leg); self.assertTrue(why)
 
 
 if __name__ == "__main__":

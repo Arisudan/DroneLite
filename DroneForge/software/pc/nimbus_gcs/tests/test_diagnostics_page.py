@@ -45,19 +45,19 @@ class TestPage(unittest.TestCase):
         cls.w.model.disconnect(); cls.w.close(); cls.w.deleteLater(); _app.processEvents(); cls.w = None; del MainWindow.video_source      # delete the window before the application goes (else Qt crashes at exit)
 
     def test_the_tab_exists_and_has_no_dialogs_or_check_boxes(self):
-        w = self.w; self.assertIn("DIAGNOSTICS", w.WORKSPACES); self.assertEqual(w.tabs._labels[-2], "DIAGNOSTICS")
-        w.goto("DIAGNOSTICS"); _app.processEvents(); p = w.diagnostics_page
+        w = self.w; self.assertNotIn("DIAGNOSTICS", w.WORKSPACES); self.assertEqual(w.tabs._labels[-2], "ANALYZE")      # now a sub-tab of ANALYZE
+        w.goto("ANALYZE", "Diagnostics"); _app.processEvents(); p = w.diagnostics_page
         self.assertEqual(p.findChildren(QCheckBox), []); self.assertEqual((p.tbl.rowCount(), p.rates.rowCount()), (16, 9))
         self.assertEqual([p.tbl.item(i, 1).text() for i in (4, 8, 12, 13, 14)], ["ARM", "HEIGHT", "AID FWD", "AID RIGHT", "AID VALID"])
-        self.assertTrue(w.sc_nums[5].key().toString() == "6")                                          # key 6 = the last workspace (SETTINGS), 5 = DIAGNOSTICS
+        self.assertTrue(w.sc_nums[4].key().toString() == "5")                                          # key 5 = the last workspace (SETTINGS)
 
     def test_offline_it_says_so_and_the_test_button_is_off(self):
-        w = self.w; w.goto("DIAGNOSTICS"); p = w.diagnostics_page; p.refresh({}); _app.processEvents()
+        w = self.w; w.goto("ANALYZE", "Diagnostics"); p = w.diagnostics_page; p.refresh({}); _app.processEvents()
         self.assertFalse(p.btn_test.isEnabled()); self.assertEqual(p.rates.item(0, 3).text(), D.NONE)
         p.run_test(); self.assertIn("live radio link", p.test_line.text())
 
     def test_it_shows_sent_received_diff_test_and_rates_from_a_fake_live_link(self):
-        w = self.w; w.goto("DIAGNOSTICS"); p = w.diagnostics_page; core = w.model.core; st = w.model.state
+        w = self.w; w.goto("ANALYZE", "Diagnostics"); p = w.diagnostics_page; core = w.model.core; st = w.model.state
         pat = [1500] * 16
         for ch, us in RC.PATTERN.items(): pat[ch - 1] = us
         sender = SimpleNamespace(last_channels=[RC.us_to_ticks(u) for u in pat], frames_sent=500, recent_max_gap_s=0.012, stale_trips=0, max_interval_s=0.02, _gaps=[])

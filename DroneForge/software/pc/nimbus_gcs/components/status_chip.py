@@ -16,10 +16,15 @@ class StatusChip(QWidget):
     def __init__(self, label="", value="", icon="", level="normal", parent=None):
         super().__init__(parent)
         self._label, self._value, self._icon, self._level = label, value, icon, level
+        self._label_full = label
         self.setFixedHeight(32)
 
     def level(self) -> str:
         return self._level
+
+    def set_compact(self, on: bool) -> None:
+        """A narrow window (header): drop the small caption (MODE, LINK), keep the icon and the value."""
+        self._label = "" if on else self._label_full; self.updateGeometry(); self.update()
 
     def value(self) -> str:
         return self._value
